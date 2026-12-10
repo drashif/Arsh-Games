@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-labelledby="title desc">
+  <title id="title">Arsh Games</title>
+  <desc id="desc">Arsh Games logo with a lime accent.</desc>
+  <rect x="2" y="5" width="54" height="54" rx="17" fill="#17171a"/>
+  <path d="M15 43 29 18h4l14 25h-8l-8-15-8 15z" fill="#d3f36b"/>
+  <path d="M43 12v10m-5-5h10" stroke="#ff794f" stroke-width="3" stroke-linecap="round"/>
+  <text x="70" y="32" fill="#17171a" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="800" letter-spacing="1.4">ARSH</text>
+  <text x="71" y="50" fill="#77777b" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" letter-spacing="4.3">GAMES</text>
+</svg>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101012">
+  <meta name="description" content="Press play. Find your next favorite. Welcome to Arsh Games, your home for quick, fun browser games." />
+  <title>Arsh Games — Play something awesome</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="arsh-games-mark.svg" type="image/svg+xml">
+  <script src="game.js" defer></script>
+</head>
+<body>
+<div class="site-loader" id="site-loader" role="status" aria-label="Loading Arsh Games"><div class="loader-glow glow-left"></div><div class="loader-glow glow-right"></div><div class="loader-top"><span class="loader-brand"><svg class="loader-logo-mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="18" fill="#17171a"/><path d="M15 46 29 20h5l14 26h-8l-8-15-8 15z" fill="#d3f36b"/><path d="M46 10v11m-5-5h10" stroke="#ff794f" stroke-width="3.2" stroke-linecap="round"/></svg><span>ARSH <i>GAMES</i></span></span><span class="loader-status"><b></b> READY TO PLAY</span></div><div class="loader-center"><div class="loader-art"><div class="loader-orbit orbit-a"></div><div class="loader-orbit orbit-b"></div><div class="loader-sun"></div><div class="loader-tile"><span>A</span><i>G</i></div><span class="loader-star star-left">✳</span><span class="loader-star star-right">✦</span></div><div class="loader-kicker">YOUR NEXT GAME STARTS HERE</div><h1>Loading the <span>fun.</span></h1><p>Good games. Good vibes. Getting things ready.</p><div class="loader-progress"><span></span></div><div class="loader-caption"><span>ARSH GAMES</span><span>PRESS PLAY IN A MOMENT <b>↗</b></span></div></div><div class="loader-bottom"><span>MADE FOR CURIOUS PLAYERS</span><span>EST. FOR FUN · 2026</span></div></div>
+
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Arsh Games home"><img class="brand-logo" src="arsh-games-header.svg" alt="Arsh Games"></a>
+    <nav aria-label="Main navigation"><a class="nav-link active" href="#home">Discover</a><a class="nav-link" href="#games">Games</a><a class="nav-link" href="#about">About</a></nav>
+    <a class="top-cta" href="#games">Let’s play <span>↗</span></a>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> YOUR NEXT GAME STARTS HERE</div>
+        <h1>GOOD GAMES.<br><span>GOOD VIBES.</span></h1>
+        <p>A little fun goes a long way. Jump into a quick game, chase a high score, and make today a little more awesome.</p>
+        <div class="hero-actions"><a href="#games" class="button button-primary">Explore games <span>↓</span></a><a href="#featured" class="button button-quiet"><span class="play-mini">▶</span> Play featured</a></div>
+        <div class="hero-note"><span class="note-avatars"><i>A</i><i>✦</i><i>☺</i></span><span>Made for curious players<br><b>Ready when you are</b></span></div>
+      </div>
+      <div class="hero-art" aria-label="Colorful abstract game artwork">
+        <div class="art-grid"></div><div class="sun"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="hero-cube"><div class="cube-face">A<span>G</span></div><div class="cube-side"></div></div>
+        <span class="spark spark-a">✳</span><span class="spark spark-b">✦</span><span class="spark spark-c">✳</span>
+        <div class="art-label"><span>INSERT FUN</span><span>▶</span></div>
+        <div class="art-caption">PLAY<br><em>YOUR WAY.</em></div>
+      </div>
+      <div class="hero-bottom"><span>INDEPENDENTLY PLAYFUL</span><span class="scroll-cue">SCROLL TO EXPLORE <b>↓</b></span><span>EST. FOR FUN · 2026</span></div>
+    </section>
+
+    <section class="games-section" id="games">
+      <div class="section-heading"><div><div class="eyebrow muted">THE GAMES</div><h2>Pick your <span>play.</span></h2></div><p>Small games. Big “one more try” energy.</p></div>
+      <div class="site-access" id="site-access"><form class="site-access-card" id="site-id-form"><img src="arsh-games-header.svg" alt="Arsh Games" class="access-logo"><div class="eyebrow muted">WELCOME TO ARSH GAMES</div><h1>Enter your game ID</h1><p>Type the ID you were given to see the games and play.</p><label for="site-game-id">Game ID</label><input id="site-game-id" name="game-id" type="text" autocomplete="off" autocapitalize="off" pattern="[a-z0-9-]+" title="Use lowercase letters, numbers, and hyphens." placeholder="Enter your ID" required><button class="button button-primary" type="submit">View the games <span>→</span></button><p class="id-error" id="site-id-error" aria-live="polite"></p></form></div>
+      <div class="game-grid">
+        <article class="game-card featured-card" id="featured">
+          <div class="card-visual dodge-visual"><div class="visual-tag">FEATURED</div><div class="dodge-sun"></div><div class="dodge-player">▲</div><div class="dodge-rock rock-one"></div><div class="dodge-rock rock-two"></div><span class="visual-word">DODGE<br>THE DROP</span><span class="visual-score">SCORE <b>000</b></span></div>
+          <div class="card-info"><div><h3>Neon Dodge</h3><p>Quick reflexes. Endless drops.</p></div><button class="icon-button play-game" data-game="dodge" aria-label="Play Neon Dodge">↗</button></div>
+        </article>
+        <article class="game-card">
+          <div class="card-visual memory-visual"><div class="visual-tag">COMING SOON</div><span class="memory-star">✳</span><span class="memory-ring"></span><span class="memory-word">MAKE<br>A MATCH</span><span class="memory-cards"><i>✦</i><i>?</i><i>✦</i></span></div>
+          <div class="card-info"><div><h3>Flip &amp; Find</h3><p>A tiny test for your memory.</p></div><button class="icon-button soon-button" aria-label="Coming soon" title="Coming soon">✦</button></div>
+        </article>
+        <article class="game-card">
+          <div class="card-visual road-visual"><div class="visual-tag">PLAY NOW</div><div class="road-sky"></div><div class="road-hill hill-one"></div><div class="road-hill hill-two"></div><div class="road-track"><i></i><i></i></div><div class="road-runner"><b></b><i></i><em></em></div><div class="road-block block-one"></div><div class="road-block block-two"></div><span class="road-word">ROAD<br>RUN</span><span class="road-coins">✦ &nbsp; ✦ &nbsp; ✦</span></div>
+          <div class="card-info"><div><h3>Road Run</h3><p>Dodge, jump, and run for a new best.</p></div><button class="icon-button play-game" data-game="runner" aria-label="Play Road Run">↗</button></div>
+        </article>
+      </div>
+      <p class="section-footnote"><span class="tiny-star">✳</span> More fun is on the way. Stay curious.</p>
+    </section>
+
+    <section class="play-banner" id="about"><div class="banner-spark">✳</div><div><div class="eyebrow">WELCOME TO THE GAMES</div><h2>Take a break.<br><span>Make it a good one.</span></h2></div></section>
+  </main>
+  <footer><a class="brand footer-brand" href="#home" aria-label="Arsh Games home"><img class="brand-logo" src="arsh-games-header.svg" alt="Arsh Games"></a><span class="footer-message">Play something awesome</span><span class="footer-copy">© 2026 ARSH GAMES</span></footer>
+
+  <div class="modal" id="game-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-panel"><button class="modal-close" aria-label="Close game">×</button><div class="modal-top"><div><div class="eyebrow muted">ARSH GAMES</div><h2 id="modal-title">Neon Dodge</h2></div><div class="score-box">SCORE <b id="score">0</b></div></div><p class="game-instructions">Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side</p><div class="canvas-wrap"><canvas id="game-canvas" width="720" height="440" aria-label="Neon Dodge game area"></canvas><div class="game-overlay" id="game-overlay"><div><span class="overlay-star">✳</span><h3>Ready, player?</h3><p>Dodge the falling shapes and see how long you last.</p><button class="button button-primary" id="start-game">Start game <span>→</span></button></div></div></div><div class="game-bottom"><span>Use the arrow keys to move</span><button id="restart-game">↻ Start over</button></div></div></div>
+</body>
+</html>
