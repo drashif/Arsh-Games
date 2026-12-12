@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Arsh Games</title>
+  <rect x="3" y="3" width="58" height="58" rx="18" fill="#17171a"/>
+  <path d="M15 46 29 20h5l14 26h-8l-8-15-8 15z" fill="#d3f36b"/>
+  <path d="M46 10v11m-5-5h10" stroke="#ff794f" stroke-width="3.2" stroke-linecap="round"/>
+</svg>
