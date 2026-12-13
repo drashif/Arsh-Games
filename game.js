@@ -17,6 +17,7 @@
   const scoreLabel = document.querySelector('#score');
   const scoreCaption = document.querySelector('#score-caption');
   const gameBottomHint = document.querySelector('#game-bottom-hint');
+  const soundToggle = document.querySelector('#runner-sound-toggle');
   const player = { x: 360, y: 385, width: 30, height: 28, speed: 6 };
   const keys = new Set();
   let drops = [], score = 0, running = false, frame = 0, raf = 0, touchX = null;
@@ -30,14 +31,17 @@
     document.querySelector('#modal-title').textContent = memory ? 'Flip & Find' : runner ? 'Road Run' : 'Neon Dodge';
     document.querySelector('.game-instructions').innerHTML = memory
       ? 'Flip two cards at a time and find all six matching pairs.'
-      : runner ? 'Switch lanes with <b>← →</b>, jump with <b>↑ / Space</b> · Tap the canvas to move'
+      : runner ? 'Dodge colorful cars, jump clear of traffic and collect stars.'
       : 'Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side';
+    soundToggle.hidden = gameMode !== 'runner';
+    soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
+    soundToggle.setAttribute('aria-pressed', String(runnerMuted));
     scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
     scoreLabel.textContent = memory ? '0/6' : '0';
-    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? 'Use arrows or A/D; press Space or ↑ to jump' : 'Use the arrow keys to move';
+    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → or A/D: lanes · ↑ or Space: jump' : 'Use the arrow keys to move';
     canvas.setAttribute('aria-label', memory ? 'Flip and Find memory game' : runner ? 'Road Run game area' : 'Neon Dodge game area');
     overlay.querySelector('h3').textContent = memory ? 'Ready to match?' : 'Ready, player?';
-    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Switch lanes, jump over barriers, and collect stars.' : 'Dodge the falling shapes and see how long you last.';
+    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Dodge colorful traffic, jump and collect stars along the sunset boulevard.' : 'Dodge the falling shapes and see how long you last.';
     overlay.querySelector('#start-game').innerHTML = 'Start game <span>→</span>';
     overlay.classList.remove('hidden');
     modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false');
@@ -66,32 +70,63 @@
     const left = 235 - 158 * p, right = 485 + 158 * p;
     return left + (right - left) * (which + .5) / 3;
   }
-  let runnerAudio = null;
+  let runnerAudio = null, runnerMaster = null, runnerMuted = false, musicTimer = 0, musicStep = 0, lastCarSoundAt = 0;
   function prepareRunnerAudio() {
     const AudioApi = window.AudioContext || window.webkitAudioContext;
     if (!AudioApi) return null;
-    if (!runnerAudio) runnerAudio = new AudioApi();
+    if (!runnerAudio) {
+      runnerAudio = new AudioApi();
+      runnerMaster = runnerAudio.createGain();
+      runnerMaster.gain.value = runnerMuted ? 0 : .68;
+      runnerMaster.connect(runnerAudio.destination);
+    }
     if (runnerAudio.state === 'suspended') runnerAudio.resume().catch(() => {});
     return runnerAudio;
   }
   function playRunnerSound(kind) {
-    const audio = prepareRunnerAudio(); if (!audio) return;
+    const audio = prepareRunnerAudio(); if (!audio || runnerMuted) return;
     const now = audio.currentTime, oscillator = audio.createOscillator(), volume = audio.createGain();
-    const isJump = kind === 'jump', duration = isJump ? .2 : .62;
-    oscillator.type = isJump ? 'triangle' : 'sawtooth';
-    oscillator.frequency.setValueAtTime(isJump ? 360 : 260, now);
-    oscillator.frequency.exponentialRampToValueAtTime(isJump ? 760 : 72, now + duration);
-    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(isJump ? .075 : .11, now + .025);
+    const duration = kind === 'jump' ? .2 : kind === 'car' ? .48 : .62;
+    oscillator.type = kind === 'jump' ? 'triangle' : kind === 'car' ? 'sawtooth' : 'triangle';
+    oscillator.frequency.setValueAtTime(kind === 'jump' ? 360 : kind === 'car' ? 190 : 250, now);
+    oscillator.frequency.exponentialRampToValueAtTime(kind === 'jump' ? 760 : kind === 'car' ? 78 : 68, now + duration);
+    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(kind === 'jump' ? .07 : kind === 'car' ? .045 : .12, now + .025);
     volume.gain.exponentialRampToValueAtTime(.0001, now + duration);
-    oscillator.connect(volume); volume.connect(audio.destination); oscillator.start(now); oscillator.stop(now + duration + .02);
+    oscillator.connect(volume); volume.connect(runnerMaster); oscillator.start(now); oscillator.stop(now + duration + .02);
+    if (kind === 'car') {
+      const horn = audio.createOscillator(), hornGain = audio.createGain();
+      horn.type = 'sine'; horn.frequency.setValueAtTime(480, now); horn.frequency.exponentialRampToValueAtTime(310, now + .22);
+      hornGain.gain.setValueAtTime(.0001, now); hornGain.gain.exponentialRampToValueAtTime(.035, now + .018); hornGain.gain.exponentialRampToValueAtTime(.0001, now + .24);
+      horn.connect(hornGain); hornGain.connect(runnerMaster); horn.start(now); horn.stop(now + .26);
+    }
   }
+  function playMusicNote(frequency, when, length, type, loudness) {
+    if (!runnerAudio || !runnerMaster || runnerMuted) return;
+    const oscillator = runnerAudio.createOscillator(), volume = runnerAudio.createGain();
+    oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, when);
+    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(loudness, when + .018); volume.gain.exponentialRampToValueAtTime(.0001, when + length);
+    oscillator.connect(volume); volume.connect(runnerMaster); oscillator.start(when); oscillator.stop(when + length + .02);
+  }
+  function startRunnerMusic() {
+    if (!prepareRunnerAudio()) return;
+    clearInterval(musicTimer); musicStep = 0;
+    const melody = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 988, 880, 698, 587, 659];
+    musicTimer = setInterval(() => {
+      if (!runnerAudio) return;
+      const step = musicStep++ % melody.length, when = runnerAudio.currentTime + .025;
+      playMusicNote(melody[step], when, .18, 'triangle', .05);
+      if (step % 4 === 0) playMusicNote([131, 147, 110, 165][Math.floor(step / 4)], when, .28, 'sine', .075);
+      if (step % 2 === 0) playMusicNote(1000, when, .035, 'sine', .012);
+    }, 220);
+  }
+  function stopRunnerMusic() { clearInterval(musicTimer); musicTimer = 0; }
   function drawRunnerCharacter(x, feetY) {
     const stride = Math.sin(runnerFrame * .32), airborne = jump > 0;
     const legSwing = airborne ? .9 : stride * .72, armSwing = airborne ? -.8 : -stride * .62;
-    ctx.save(); ctx.translate(x, feetY);
+    ctx.save(); ctx.translate(x, feetY + (airborne ? 0 : Math.abs(stride) * 1.5)); ctx.scale(1.2, 1.2);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = '#514b7b'; ctx.beginPath(); ctx.roundRect(-15, -39, 8, 17, 4); ctx.fill();
-    ctx.fillStyle = '#d3f36b'; ctx.fillRect(-14, -34, 2, 7);
+    ctx.fillStyle = '#ff7951'; ctx.beginPath(); ctx.roundRect(-15, -39, 8, 17, 4); ctx.fill();
+    ctx.fillStyle = '#fff083'; ctx.fillRect(-14, -34, 2, 7);
     ctx.strokeStyle = '#33445f'; ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(-4, -17); ctx.lineTo(-5 - legSwing * 6, -8); ctx.lineTo(-7 - legSwing * 9, -1);
@@ -106,9 +141,10 @@
     ctx.moveTo(8, -36); ctx.lineTo(12 + armSwing * 5, -28); ctx.lineTo(9 + armSwing * 9, -22);
     ctx.stroke();
     const jacket = ctx.createLinearGradient(-10, -38, 10, -15);
-    jacket.addColorStop(0, '#ff946d'); jacket.addColorStop(1, '#f05f4a');
+    jacket.addColorStop(0, '#69d8c2'); jacket.addColorStop(1, '#248b91');
     ctx.fillStyle = jacket; ctx.beginPath(); ctx.roundRect(-10, -40, 20, 25, 7); ctx.fill();
-    ctx.fillStyle = '#ffe886'; ctx.fillRect(-1, -35, 2, 16);
+    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.moveTo(-7, -35); ctx.lineTo(7, -35); ctx.lineTo(5, -20); ctx.lineTo(0, -17); ctx.lineTo(-5, -20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff2c2'; ctx.fillRect(-1, -34, 2, 13);
     ctx.fillStyle = '#fff2c2'; ctx.beginPath(); ctx.arc(0, -18, 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f2bd8f'; ctx.beginPath(); ctx.arc(0, -49, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#38405c'; ctx.beginPath(); ctx.arc(0, -52, 8.5, Math.PI, Math.PI * 2); ctx.quadraticCurveTo(7, -51, 5, -48); ctx.quadraticCurveTo(1, -51, -5, -48); ctx.closePath(); ctx.fill();
@@ -135,6 +171,24 @@
       ctx.fillStyle = '#81999a';
     }
   }
+  function drawTrafficCar(x, y, size, color) {
+    const width = size * 1.34, height = size * 1.62;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(23,26,35,.28)'; ctx.beginPath(); ctx.ellipse(0, height * .44, width * .62, height * .11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#252a38';
+    ctx.beginPath(); ctx.roundRect(-width * .53, -height * .29, width * .18, height * .42, size * .08); ctx.roundRect(width * .35, -height * .29, width * .18, height * .42, size * .08); ctx.roundRect(-width * .53, height * .12, width * .18, height * .35, size * .08); ctx.roundRect(width * .35, height * .12, width * .18, height * .35, size * .08); ctx.fill();
+    const paint = ctx.createLinearGradient(-width * .5, 0, width * .5, 0); paint.addColorStop(0, '#30384c'); paint.addColorStop(.18, color); paint.addColorStop(.82, color); paint.addColorStop(1, '#343b50');
+    ctx.fillStyle = paint; ctx.beginPath(); ctx.roundRect(-width / 2, -height / 2, width, height, size * .22); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.roundRect(-width * .36, -height * .42, width * .72, height * .14, size * .12); ctx.fill();
+    const glass = ctx.createLinearGradient(0, -height * .32, 0, height * .08); glass.addColorStop(0, '#b8eff2'); glass.addColorStop(1, '#557f9a');
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.roundRect(-width * .34, -height * .31, width * .68, height * .34, size * .12); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = Math.max(1, size * .035); ctx.beginPath(); ctx.moveTo(0, -height * .29); ctx.lineTo(0, height * .015); ctx.stroke();
+    ctx.fillStyle = '#fff2b2'; ctx.shadowColor = '#fff2b2'; ctx.shadowBlur = size * .2;
+    ctx.beginPath(); ctx.roundRect(-width * .38, height * .25, width * .22, height * .09, size * .04); ctx.roundRect(width * .16, height * .25, width * .22, height * .09, size * .04); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ff7266'; ctx.beginPath(); ctx.roundRect(-width * .36, height * .38, width * .2, height * .07, size * .03); ctx.roundRect(width * .16, height * .38, width * .2, height * .07, size * .03); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.roundRect(-width * .3, height * .08, width * .6, height * .1, size * .05); ctx.fill();
+    ctx.restore();
+  }
   function drawRoad() {
     const w = canvas.width, h = canvas.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -144,7 +198,9 @@
     ctx.fillStyle = '#779f79'; ctx.beginPath(); ctx.moveTo(0, 170); ctx.quadraticCurveTo(130, 75, 260, 170); ctx.lineTo(260, 230); ctx.lineTo(0, 230); ctx.fill();
     ctx.fillStyle = '#8bb58a'; ctx.beginPath(); ctx.moveTo(440, 180); ctx.quadraticCurveTo(560, 90, 720, 170); ctx.lineTo(720, 230); ctx.lineTo(440, 230); ctx.fill();
     ctx.fillStyle = '#4b4c5c'; ctx.beginPath(); ctx.moveTo(235, 112); ctx.lineTo(485, 112); ctx.lineTo(645, h); ctx.lineTo(75, h); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#fbf0c7'; ctx.lineWidth = 4;
+    ctx.strokeStyle = '#e98b69'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(235, 112); ctx.lineTo(75, h); ctx.moveTo(485, 112); ctx.lineTo(645, h); ctx.stroke();
+    ctx.strokeStyle = '#fff0b8'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(235, 112); ctx.lineTo(75, h); ctx.moveTo(485, 112); ctx.lineTo(645, h); ctx.stroke();
     for (let y = 118; y < h; y += 42) {
       const yy = 118 + ((y - 118 + roadOffset) % 322);
@@ -154,15 +210,10 @@
     }
     obstacles.forEach(o => {
       const p = Math.max(.25, Math.min(1.3, .45 + o.y / 420));
-      const x = laneX(o.lane, o.y), size = 15 + p * 20;
+      const x = laneX(o.lane, o.y), size = o.type === 'car' ? 12 + p * 34 : 15 + p * 20;
       if (o.type === 'star') {
-        ctx.save(); ctx.translate(x, o.y); ctx.rotate(runnerFrame * .04); ctx.fillStyle = '#ffe77a'; ctx.font = 'bold ' + Math.round(size) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 0, 0); ctx.restore();
-      } else {
-        ctx.fillStyle = o.type === 'barrier' ? '#ff835e' : '#7389dc';
-        ctx.fillRect(x - size / 2, o.y - size * .55, size, size * .65);
-        ctx.fillStyle = '#fff0c7'; ctx.fillRect(x - size / 2, o.y - size * .55, size, Math.max(3, size * .15));
-        ctx.fillStyle = 'rgba(30,34,48,.25)'; ctx.fillRect(x - size * .45, o.y + size * .1, size * .9, size * .13);
-      }
+        ctx.save(); ctx.translate(x, o.y); ctx.rotate(runnerFrame * .04); ctx.shadowColor = '#ffe77a'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffe77a'; ctx.font = 'bold ' + Math.round(size) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 0, 0); ctx.restore();
+      } else drawTrafficCar(x, o.y, size, o.color);
     });
     const x = laneX(lane, 365), lift = jump > 0 ? Math.sin((40 - jump) / 40 * Math.PI) * 48 : 0, py = 365 - lift;
     ctx.fillStyle = 'rgba(24,29,43,.22)'; ctx.beginPath(); ctx.ellipse(x, 371, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -237,11 +288,11 @@ function memoryCardRect(index) {
     cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
     if (gameMode === 'memory') { startMemoryGame(); return; }
     scoreCaption.textContent = 'SCORE'; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
-    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerFrame = 0; roadOffset = 0; jump = 0; }
+    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerFrame = 0; roadOffset = 0; jump = 0; startRunnerMusic(); }
     else { drops = []; frame = 0; player.x = canvas.width / 2; }
     tick();
   }
-  function stopGame() { running = false; cancelAnimationFrame(raf); clearTimeout(memoryTimer); }
+  function stopGame() { running = false; cancelAnimationFrame(raf); clearTimeout(memoryTimer); stopRunnerMusic(); }
   function endGame() {
     stopGame(); overlay.classList.remove('hidden');
     if (gameMode === 'runner') playRunnerSound('lose');
@@ -255,14 +306,17 @@ function memoryCardRect(index) {
     if (jump > 0) jump--;
     if (runnerFrame % Math.max(22, 52 - Math.floor(score / 10)) === 0) {
       const laneChoice = Math.floor(Math.random() * 3), roll = Math.random();
-      obstacles.push({ lane: laneChoice, y: 116, type: roll < .3 ? 'star' : roll < .67 ? 'barrier' : 'crate' });
+      const colors = ['#ff7951', '#47aaa0', '#7c79dc', '#f1b746'];
+      obstacles.push({ lane: laneChoice, y: 116, type: roll < .24 ? 'star' : 'car', color: colors[Math.floor(Math.random() * colors.length)], soundPlayed: false });
     }
     const speed = 3.4 + Math.min(4, score * .008);
     obstacles.forEach(o => { o.y += speed; });
+    const approachingCar = obstacles.find(o => o.type === 'car' && o.lane === lane && o.y >= 280 && !o.soundPlayed);
+    if (approachingCar) { approachingCar.soundPlayed = true; if (Date.now() - lastCarSoundAt > 900) { playRunnerSound('car'); lastCarSoundAt = Date.now(); } }
     const collision = obstacles.find(o => o.lane === lane && o.y > 340 && o.y < 380);
     if (collision) {
       if (collision.type === 'star') { score += 10; obstacles = obstacles.filter(o => o !== collision); }
-      else if (collision.type === 'barrier' && jump > 0) obstacles = obstacles.filter(o => o !== collision);
+      else if (collision.type === 'car' && jump > 0) obstacles = obstacles.filter(o => o !== collision);
       else return endGame();
     }
     obstacles = obstacles.filter(o => o.y < 445);
@@ -294,6 +348,13 @@ function memoryCardRect(index) {
     siteIdError.textContent = ''; document.body.classList.add('site-unlocked'); siteAccess.classList.add('hidden');
   });
   document.querySelector('.modal-close').addEventListener('click', closeGame);
+  soundToggle.addEventListener('click', () => {
+    runnerMuted = !runnerMuted;
+    if (runnerAudio && runnerMaster) runnerMaster.gain.setTargetAtTime(runnerMuted ? 0 : .68, runnerAudio.currentTime, .04);
+    soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
+    soundToggle.setAttribute('aria-pressed', String(runnerMuted));
+    soundToggle.setAttribute('aria-label', runnerMuted ? 'Turn game music and effects on' : 'Mute game music and effects');
+  });
   document.querySelector('#start-game').addEventListener('click', startGame);
   document.querySelector('#restart-game').addEventListener('click', startGame);
   modal.addEventListener('click', e => { if (e.target === modal) closeGame(); });
