@@ -3,7 +3,8 @@
   const loaderStartedAt = performance.now();
   const dismissLoader = () => setTimeout(() => { siteLoader.classList.add('is-done'); siteLoader.setAttribute('aria-hidden', 'true'); }, Math.max(0, 4000 - (performance.now() - loaderStartedAt)));
   if (document.readyState === 'complete') dismissLoader();
-  else window.addEventListener('load', dismissLoader, { once: true });  const modal = document.querySelector('#game-modal');
+  else window.addEventListener('load', dismissLoader, { once: true });
+  const modal = document.querySelector('#game-modal');
   const canvas = document.querySelector('#game-canvas');
   const ctx = canvas.getContext('2d');
   const overlay = document.querySelector('#game-overlay');
@@ -14,21 +15,29 @@
   const VALID_GAME_IDS = new Set(['arsh-play-01']); // Add issued IDs here.
 
   const scoreLabel = document.querySelector('#score');
+  const scoreCaption = document.querySelector('#score-caption');
+  const gameBottomHint = document.querySelector('#game-bottom-hint');
   const player = { x: 360, y: 385, width: 30, height: 28, speed: 6 };
   const keys = new Set();
   let drops = [], score = 0, running = false, frame = 0, raf = 0, touchX = null;
   let gameMode = 'dodge', lane = 1, obstacles = [], runnerFrame = 0, jump = 0, roadOffset = 0;
+  let memoryCards = [], memoryMoves = 0, memoryFirst = null, memorySecond = null, memoryLocked = false, memoryReady = false, memoryTimer = 0;
 
   function openGame(mode = 'dodge') {
     stopGame(); gameMode = mode;
-    const runner = gameMode === 'runner';
-    document.querySelector('#modal-title').textContent = runner ? 'Road Run' : 'Neon Dodge';
-    document.querySelector('.game-instructions').innerHTML = runner
-      ? 'Switch lanes with <b>← →</b>, jump with <b>↑ / Space</b> · Tap the canvas to move'
+    const runner = gameMode === 'runner', memory = gameMode === 'memory';
+    if (memory) { memoryCards = []; memoryReady = false; }
+    document.querySelector('#modal-title').textContent = memory ? 'Flip & Find' : runner ? 'Road Run' : 'Neon Dodge';
+    document.querySelector('.game-instructions').innerHTML = memory
+      ? 'Flip two cards at a time and find all six matching pairs.'
+      : runner ? 'Switch lanes with <b>← →</b>, jump with <b>↑ / Space</b> · Tap the canvas to move'
       : 'Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side';
-    canvas.setAttribute('aria-label', runner ? 'Road Run game area' : 'Neon Dodge game area');
-    overlay.querySelector('h3').textContent = 'Ready, player?';
-    overlay.querySelector('p').textContent = runner ? 'Switch lanes, jump over barriers, and collect stars.' : 'Dodge the falling shapes and see how long you last.';
+    scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
+    scoreLabel.textContent = memory ? '0/6' : '0';
+    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? 'Use arrows or A/D; press Space or ↑ to jump' : 'Use the arrow keys to move';
+    canvas.setAttribute('aria-label', memory ? 'Flip and Find memory game' : runner ? 'Road Run game area' : 'Neon Dodge game area');
+    overlay.querySelector('h3').textContent = memory ? 'Ready to match?' : 'Ready, player?';
+    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Switch lanes, jump over barriers, and collect stars.' : 'Dodge the falling shapes and see how long you last.';
     overlay.querySelector('#start-game').innerHTML = 'Start game <span>→</span>';
     overlay.classList.remove('hidden');
     modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false');
@@ -36,7 +45,7 @@
   }
   function closeGame() {
     modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = ''; stopGame(); keys.clear();
+    document.body.style.overflow = ''; stopGame(); keys.clear(); memoryReady = false;
   }
   function drawDodge() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -92,17 +101,77 @@
     ctx.beginPath(); ctx.moveTo(x - 5, py + 5); ctx.lineTo(x - 9, py + 15); ctx.moveTo(x + 5, py + 5); ctx.lineTo(x + 9, py + 15); ctx.stroke();
     ctx.lineCap = 'butt';
   }
+function memoryCardRect(index) {
+    const column = index % 4, row = Math.floor(index / 4), marginX = 38, top = 34, gapX = 12, gapY = 12;
+    const cardWidth = (canvas.width - marginX * 2 - gapX * 3) / 4;
+    const cardHeight = (canvas.height - top - 32 - gapY * 2) / 3;
+    return { x: marginX + column * (cardWidth + gapX), y: top + row * (cardHeight + gapY), width: cardWidth, height: cardHeight };
+  }
+  function drawMemory() {
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, '#c8c0f5'); gradient.addColorStop(1, '#e3def8');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < 12; i++) {
+      const rect = memoryCardRect(i), card = memoryCards[i], revealed = card && (card.flipped || card.matched);
+      ctx.save(); ctx.shadowColor = 'rgba(44,35,91,.18)'; ctx.shadowBlur = 9; ctx.shadowOffsetY = 4;
+      ctx.beginPath(); ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 13);
+      ctx.fillStyle = card && card.matched ? '#d3f36b' : revealed ? '#fffdf8' : '#40366e'; ctx.fill(); ctx.restore();
+      ctx.lineWidth = 2; ctx.strokeStyle = card && card.matched ? '#a5c650' : revealed ? '#fff' : '#6b5aa7';
+      ctx.beginPath(); ctx.roundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 12); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (revealed) {
+        ctx.fillStyle = card.matched ? '#42531d' : '#51448f'; ctx.font = '700 43px Arial, sans-serif'; ctx.fillText(card.symbol, rect.x + rect.width / 2, rect.y + rect.height / 2 + 1);
+      } else {
+        ctx.fillStyle = '#e4defe'; ctx.font = '700 43px Arial, sans-serif'; ctx.fillText('?', rect.x + rect.width / 2, rect.y + rect.height / 2);
+        ctx.fillStyle = '#9c8ce8'; ctx.beginPath(); ctx.arc(rect.x + rect.width - 17, rect.y + 17, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
   function drawScene() {
-    if (gameMode === 'runner') drawRoad(); else drawDodge();
+    if (gameMode === 'runner') drawRoad(); else if (gameMode === 'memory') drawMemory(); else drawDodge();
     if (running) raf = requestAnimationFrame(tick);
   }
+  function startMemoryGame() {
+    const symbols = ['✦', '●', '▲', '◆', '☾', '♥'];
+    memoryCards = [...symbols, ...symbols].sort(() => Math.random() - .5).map(symbol => ({ symbol, flipped: false, matched: false }));
+    memoryMoves = 0; memoryFirst = null; memorySecond = null; memoryLocked = false; memoryReady = true;
+    score = 0; scoreLabel.textContent = '0/6'; scoreCaption.textContent = 'PAIRS';
+    gameBottomHint.textContent = 'Tap or click two cards to find a match';
+    running = false; overlay.classList.add('hidden'); drawScene();
+  }
+  function handleMemoryTap(event) {
+    if (!memoryReady || memoryLocked) return;
+    const bounds = canvas.getBoundingClientRect(), scaleX = canvas.width / bounds.width, scaleY = canvas.height / bounds.height;
+    const x = (event.clientX - bounds.left) * scaleX, y = (event.clientY - bounds.top) * scaleY;
+    const index = Array.from({ length: 12 }, (_, i) => i).find(i => { const r = memoryCardRect(i); return x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height; });
+    if (index === undefined || memoryCards[index].matched || memoryCards[index].flipped) return;
+    memoryCards[index].flipped = true;
+    if (memoryFirst === null) { memoryFirst = index; drawScene(); return; }
+    memorySecond = index; memoryMoves++; memoryLocked = true; drawScene();
+    const first = memoryCards[memoryFirst], second = memoryCards[memorySecond];
+    memoryTimer = setTimeout(() => {
+      if (first.symbol === second.symbol) {
+        first.matched = true; second.matched = true; score++; scoreLabel.textContent = score + '/6';
+      } else { first.flipped = false; second.flipped = false; }
+      memoryFirst = null; memorySecond = null; memoryLocked = false;
+      if (score === 6) finishMemoryGame(); else drawScene();
+    }, first.symbol === second.symbol ? 420 : 850);
+  }
+  function finishMemoryGame() {
+    memoryReady = false; running = false; overlay.classList.remove('hidden');
+    overlay.querySelector('h3').textContent = 'All matched!';
+    overlay.querySelector('p').textContent = 'You found all six pairs in ' + memoryMoves + ' moves.';
+    overlay.querySelector('#start-game').innerHTML = 'Play again <span>→</span>';
+  }
   function startGame() {
-    cancelAnimationFrame(raf); score = 0; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
+    cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
+    if (gameMode === 'memory') { startMemoryGame(); return; }
+    scoreCaption.textContent = 'SCORE'; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
     if (gameMode === 'runner') { obstacles = []; lane = 1; runnerFrame = 0; roadOffset = 0; jump = 0; }
     else { drops = []; frame = 0; player.x = canvas.width / 2; }
     tick();
   }
-  function stopGame() { running = false; cancelAnimationFrame(raf); }
+  function stopGame() { running = false; cancelAnimationFrame(raf); clearTimeout(memoryTimer); }
   function endGame() {
     stopGame(); overlay.classList.remove('hidden');
     overlay.querySelector('h3').textContent = gameMode === 'runner' ? 'Great run!' : 'Nice run!';
@@ -146,7 +215,7 @@
     if (frame % 6 === 0) { score++; scoreLabel.textContent = score; }
     drawScene();
   }
-  document.querySelectorAll('.play-game').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game === 'runner' ? 'runner' : 'dodge')));
+  document.querySelectorAll('.play-game').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game === 'runner' || b.dataset.game === 'memory' ? b.dataset.game : 'dodge')));
   siteIdForm.addEventListener('submit', e => {
     e.preventDefault();
     const enteredId = siteIdInput.value.trim();
@@ -179,7 +248,8 @@
       if (x < canvas.width * .34) lane = Math.max(0, lane - 1);
       else if (x > canvas.width * .66) lane = Math.min(2, lane + 1);
       else if (jump === 0) jump = 40;
-    } else touchX = x;
+    } else if (gameMode === 'memory') handleMemoryTap(e);
+    else touchX = x;
   });
   canvas.addEventListener('pointermove', e => { if (e.buttons && gameMode === 'dodge') { const r = canvas.getBoundingClientRect(); touchX = (e.clientX - r.left) / r.width * canvas.width; } });
 })();
