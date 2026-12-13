@@ -270,7 +270,15 @@
     ctx.beginPath(); ctx.roundRect(-width * .39, height * .27, width * .2, height * .09, size * .04); ctx.roundRect(width * .19, height * .27, width * .2, height * .09, size * .04); ctx.fill(); ctx.shadowBlur = 0;
     ctx.fillStyle = '#364052'; ctx.beginPath(); ctx.roundRect(-width * .22, height * .33, width * .44, height * .08, size * .035); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.62)'; ctx.lineWidth = Math.max(1, size * .03); ctx.beginPath(); ctx.moveTo(-width * .34, height * .44); ctx.quadraticCurveTo(0, height * .51, width * .34, height * .44); ctx.stroke();
-    ctx.restore();
+    // Sculpted flank, wheel arch shadows, and grille depth give the traffic a stronger 3D read.
+    ctx.fillStyle='rgba(27,43,58,.68)';ctx.beginPath();ctx.moveTo(width*.31,-height*.48);ctx.lineTo(width*.47,-height*.13);ctx.lineTo(width*.42,height*.34);ctx.lineTo(width*.29,height*.39);ctx.lineTo(width*.32,-height*.06);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.58)';ctx.lineWidth=Math.max(1,size*.025);ctx.beginPath();ctx.moveTo(width*.39,-height*.18);ctx.lineTo(width*.39,height*.13);ctx.moveTo(-width*.41,-height*.18);ctx.lineTo(-width*.41,height*.13);ctx.stroke();
+    ctx.fillStyle='rgba(17,25,37,.86)';ctx.beginPath();ctx.roundRect(-width*.47,-height*.16,width*.13,height*.24,size*.04);ctx.roundRect(width*.34,-height*.16,width*.13,height*.24,size*.04);ctx.fill();
+    ctx.fillStyle='#bac8cb';ctx.beginPath();ctx.ellipse(-width*.38,-height*.04,width*.028,height*.045,0,0,Math.PI*2);ctx.ellipse(width*.38,-height*.04,width*.028,height*.045,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#263447';ctx.beginPath();ctx.roundRect(-width*.22,height*.33,width*.44,height*.085,size*.025);ctx.fill();
+    ctx.strokeStyle='rgba(224,239,240,.72)';ctx.lineWidth=Math.max(1,size*.012);for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(i*width*.066,height*.34);ctx.lineTo(i*width*.066,height*.405);ctx.stroke();}
+    ctx.fillStyle='#d4f078';ctx.beginPath();ctx.arc(0,height*.37,size*.025,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=Math.max(1,size*.025);ctx.beginPath();ctx.moveTo(-width*.34,height*.44);ctx.quadraticCurveTo(0,height*.51,width*.34,height*.44);ctx.stroke();    ctx.restore();
   }
   function burstRunnerStars(x, y) {
     for (let i = 0; i < 12; i++) {
