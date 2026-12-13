@@ -21,12 +21,13 @@
   const player = { x: 360, y: 385, width: 30, height: 28, speed: 6 };
   const keys = new Set();
   let drops = [], score = 0, running = false, frame = 0, raf = 0, touchX = null;
-  let gameMode = 'dodge', lane = 1, obstacles = [], runnerFrame = 0, jump = 0, roadOffset = 0;
+  let gameMode = 'dodge', lane = 1, obstacles = [], runnerFrame = 0, jump = 0, roadOffset = 0, runnerLanePosition = 1, runnerParticles = [];
   let memoryCards = [], memoryMoves = 0, memoryFirst = null, memorySecond = null, memoryLocked = false, memoryReady = false, memoryTimer = 0;
 
   function openGame(mode = 'dodge') {
     stopGame(); gameMode = mode;
     const runner = gameMode === 'runner', memory = gameMode === 'memory';
+    modal.classList.toggle('runner-mode', runner);
     if (memory) { memoryCards = []; memoryReady = false; }
     document.querySelector('#modal-title').textContent = memory ? 'Flip & Find' : runner ? 'Road Run' : 'Neon Dodge';
     document.querySelector('.game-instructions').innerHTML = memory
@@ -70,87 +71,147 @@
     const left = 235 - 158 * p, right = 485 + 158 * p;
     return left + (right - left) * (which + .5) / 3;
   }
-  let runnerAudio = null, runnerMaster = null, runnerMuted = false, musicTimer = 0, musicStep = 0, lastCarSoundAt = 0;
+  let runnerAudio = null, runnerMaster = null, runnerNoiseBuffer = null, runnerMuted = false, musicTimer = 0, musicStep = 0, lastCarSoundAt = 0;
   function prepareRunnerAudio() {
     const AudioApi = window.AudioContext || window.webkitAudioContext;
     if (!AudioApi) return null;
     if (!runnerAudio) {
-      runnerAudio = new AudioApi();
-      runnerMaster = runnerAudio.createGain();
-      runnerMaster.gain.value = runnerMuted ? 0 : .68;
-      runnerMaster.connect(runnerAudio.destination);
+      runnerAudio = new AudioApi(); runnerMaster = runnerAudio.createGain();
+      runnerMaster.gain.value = runnerMuted ? 0 : .7;
+      const compressor = runnerAudio.createDynamicsCompressor();
+      compressor.threshold.value = -20; compressor.knee.value = 18; compressor.ratio.value = 3.2;
+      compressor.attack.value = .006; compressor.release.value = .18;
+      runnerMaster.connect(compressor); compressor.connect(runnerAudio.destination);
+      const delay = runnerAudio.createDelay(.5), feedback = runnerAudio.createGain(), wet = runnerAudio.createGain();
+      delay.delayTime.value = .19; feedback.gain.value = .16; wet.gain.value = .1;
+      runnerMaster.connect(delay); delay.connect(feedback); feedback.connect(delay); delay.connect(wet); wet.connect(compressor);
+      runnerNoiseBuffer = runnerAudio.createBuffer(1, Math.floor(runnerAudio.sampleRate * .28), runnerAudio.sampleRate);
+      const data = runnerNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
     }
     if (runnerAudio.state === 'suspended') runnerAudio.resume().catch(() => {});
     return runnerAudio;
   }
-  function playRunnerSound(kind) {
+  function routeRunnerVoice(source, gain, pan = 0) {
+    source.connect(gain);
+    if (runnerAudio.createStereoPanner) {
+      const panner = runnerAudio.createStereoPanner(); panner.pan.value = Math.max(-.75, Math.min(.75, pan));
+      gain.connect(panner); panner.connect(runnerMaster);
+    } else gain.connect(runnerMaster);
+  }
+  function playNoise(when, loudness, pan = 0, filterType = 'highpass') {
+    if (!runnerNoiseBuffer || runnerMuted) return;
+    const source = runnerAudio.createBufferSource(), filter = runnerAudio.createBiquadFilter(), gain = runnerAudio.createGain();
+    source.buffer = runnerNoiseBuffer; filter.type = filterType; filter.frequency.value = filterType === 'lowpass' ? 750 : 3800;
+    gain.gain.setValueAtTime(loudness, when); gain.gain.exponentialRampToValueAtTime(.0001, when + .11);
+    source.connect(filter); routeRunnerVoice(filter, gain, pan); source.start(when); source.stop(when + .14);
+  }
+  function playRunnerSound(kind, pan = 0) {
     const audio = prepareRunnerAudio(); if (!audio || runnerMuted) return;
-    const now = audio.currentTime, oscillator = audio.createOscillator(), volume = audio.createGain();
-    const duration = kind === 'jump' ? .2 : kind === 'car' ? .48 : .62;
-    oscillator.type = kind === 'jump' ? 'triangle' : kind === 'car' ? 'sawtooth' : 'triangle';
-    oscillator.frequency.setValueAtTime(kind === 'jump' ? 360 : kind === 'car' ? 190 : 250, now);
-    oscillator.frequency.exponentialRampToValueAtTime(kind === 'jump' ? 760 : kind === 'car' ? 78 : 68, now + duration);
-    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(kind === 'jump' ? .07 : kind === 'car' ? .045 : .12, now + .025);
-    volume.gain.exponentialRampToValueAtTime(.0001, now + duration);
-    oscillator.connect(volume); volume.connect(runnerMaster); oscillator.start(now); oscillator.stop(now + duration + .02);
+    const now = audio.currentTime;
+    const sounds = {
+      jump: { from: 260, to: 820, length: .28, shape: 'sine', gain: .11 },
+      lane: { from: 460, to: 240, length: .16, shape: 'triangle', gain: .045 },
+      star: { from: 760, to: 1320, length: .24, shape: 'sine', gain: .095 },
+      car: { from: 145, to: 62, length: .62, shape: 'sawtooth', gain: .045 },
+      lose: { from: 240, to: 48, length: .7, shape: 'triangle', gain: .14 }
+    };
+    const sound = sounds[kind]; if (!sound) return;
+    const oscillator = audio.createOscillator(), volume = audio.createGain();
+    oscillator.type = sound.shape; oscillator.frequency.setValueAtTime(sound.from, now);
+    oscillator.frequency.exponentialRampToValueAtTime(sound.to, now + sound.length);
+    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(sound.gain, now + .025);
+    volume.gain.exponentialRampToValueAtTime(.0001, now + sound.length);
+    routeRunnerVoice(oscillator, volume, pan); oscillator.start(now); oscillator.stop(now + sound.length + .02);
     if (kind === 'car') {
       const horn = audio.createOscillator(), hornGain = audio.createGain();
-      horn.type = 'sine'; horn.frequency.setValueAtTime(480, now); horn.frequency.exponentialRampToValueAtTime(310, now + .22);
-      hornGain.gain.setValueAtTime(.0001, now); hornGain.gain.exponentialRampToValueAtTime(.035, now + .018); hornGain.gain.exponentialRampToValueAtTime(.0001, now + .24);
-      horn.connect(hornGain); hornGain.connect(runnerMaster); horn.start(now); horn.stop(now + .26);
+      horn.type = 'sine'; horn.frequency.setValueAtTime(510, now + .08); horn.frequency.exponentialRampToValueAtTime(360, now + .3);
+      hornGain.gain.setValueAtTime(.0001, now + .08); hornGain.gain.exponentialRampToValueAtTime(.045, now + .11); hornGain.gain.exponentialRampToValueAtTime(.0001, now + .34);
+      routeRunnerVoice(horn, hornGain, pan); horn.start(now + .08); horn.stop(now + .36);
     }
+    if (kind === 'star') {
+      const chime = audio.createOscillator(), chimeGain = audio.createGain();
+      chime.type = 'triangle'; chime.frequency.setValueAtTime(1175, now + .065); chimeGain.gain.setValueAtTime(.0001, now + .065);
+      chimeGain.gain.exponentialRampToValueAtTime(.055, now + .085); chimeGain.gain.exponentialRampToValueAtTime(.0001, now + .29);
+      routeRunnerVoice(chime, chimeGain, pan); chime.start(now + .065); chime.stop(now + .31);
+    }
+    if (kind === 'lose') playNoise(now, .2, 0, 'lowpass');
+    if (kind === 'lane' || kind === 'jump') playNoise(now, kind === 'jump' ? .025 : .012, pan);
   }
-  function playMusicNote(frequency, when, length, type, loudness) {
-    if (!runnerAudio || !runnerMaster || runnerMuted) return;
+  function playMusicNote(frequency, when, length, type, loudness, pan = 0) {
+    if (!runnerAudio || !runnerMaster || runnerMuted || !frequency) return;
     const oscillator = runnerAudio.createOscillator(), volume = runnerAudio.createGain();
     oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, when);
-    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(loudness, when + .018); volume.gain.exponentialRampToValueAtTime(.0001, when + length);
-    oscillator.connect(volume); volume.connect(runnerMaster); oscillator.start(when); oscillator.stop(when + length + .02);
+    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(loudness, when + .035); volume.gain.exponentialRampToValueAtTime(.0001, when + length);
+    routeRunnerVoice(oscillator, volume, pan); oscillator.start(when); oscillator.stop(when + length + .03);
+  }
+  function playMusicPercussion(when) {
+    if (!runnerAudio || runnerMuted) return;
+    const source = runnerAudio.createBufferSource(), filter = runnerAudio.createBiquadFilter(), volume = runnerAudio.createGain();
+    source.buffer = runnerNoiseBuffer; filter.type = 'highpass'; filter.frequency.value = 6800;
+    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(.012, when + .004); volume.gain.exponentialRampToValueAtTime(.0001, when + .065);
+    source.connect(filter); routeRunnerVoice(filter, volume); source.start(when); source.stop(when + .08);
   }
   function startRunnerMusic() {
     if (!prepareRunnerAudio()) return;
     clearInterval(musicTimer); musicStep = 0;
-    const melody = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 988, 880, 698, 587, 659];
+    const melody = [659, 0, 784, 880, 0, 784, 659, 587, 0, 659, 784, 0, 880, 0, 784, 659, 587, 0, 659, 784, 0, 880, 784, 659, 523, 0, 659, 784, 0, 659, 587, 0];
+    const chords = [[147, 220, 294], [110, 165, 220], [123, 185, 247], [98, 147, 196]], bass = [73.4, 55, 61.7, 49];
     musicTimer = setInterval(() => {
       if (!runnerAudio) return;
-      const step = musicStep++ % melody.length, when = runnerAudio.currentTime + .025;
-      playMusicNote(melody[step], when, .18, 'triangle', .05);
-      if (step % 4 === 0) playMusicNote([131, 147, 110, 165][Math.floor(step / 4)], when, .28, 'sine', .075);
-      if (step % 2 === 0) playMusicNote(1000, when, .035, 'sine', .012);
-    }, 220);
+      const step = musicStep++ % 32, when = runnerAudio.currentTime + .035, bar = Math.floor(step / 8);
+      if (melody[step]) playMusicNote(melody[step], when, .22, 'triangle', .047);
+      if (step % 8 === 0) {
+        playMusicNote(bass[bar], when, .58, 'sine', .085);
+        chords[bar].forEach((note, index) => playMusicNote(note, when + index * .012, .72, 'triangle', .016, (index - 1) * .42));
+      }
+      if (step % 4 === 2) playMusicPercussion(when);
+    }, 160);
   }
   function stopRunnerMusic() { clearInterval(musicTimer); musicTimer = 0; }
   function drawRunnerCharacter(x, feetY) {
     const stride = Math.sin(runnerFrame * .32), airborne = jump > 0;
-    const legSwing = airborne ? .9 : stride * .72, armSwing = airborne ? -.8 : -stride * .62;
-    ctx.save(); ctx.translate(x, feetY + (airborne ? 0 : Math.abs(stride) * 1.5)); ctx.scale(1.2, 1.2);
+    const legSwing = airborne ? .9 : stride * .72, armSwing = airborne ? -.85 : -stride * .68;
+    const bob = airborne ? 0 : Math.abs(stride) * 1.6;
+    ctx.save(); ctx.translate(x, feetY + bob); ctx.scale(1.24, 1.24);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = '#ff7951'; ctx.beginPath(); ctx.roundRect(-15, -39, 8, 17, 4); ctx.fill();
-    ctx.fillStyle = '#fff083'; ctx.fillRect(-14, -34, 2, 7);
-    ctx.strokeStyle = '#33445f'; ctx.lineWidth = 6;
+
+    // Bright pack and athletic shoes give the runner a clear silhouette.
+    ctx.fillStyle = '#ef744f'; ctx.beginPath(); ctx.roundRect(-15, -41, 9, 20, 4); ctx.fill();
+    ctx.fillStyle = '#ffe680'; ctx.fillRect(-14, -36, 2, 9);
+    ctx.strokeStyle = '#30425f'; ctx.lineWidth = 6.5;
     ctx.beginPath();
-    ctx.moveTo(-4, -17); ctx.lineTo(-5 - legSwing * 6, -8); ctx.lineTo(-7 - legSwing * 9, -1);
-    ctx.moveTo(4, -17); ctx.lineTo(5 + legSwing * 6, -8); ctx.lineTo(7 + legSwing * 9, -1);
-    ctx.stroke();
+    ctx.moveTo(-4, -18); ctx.lineTo(-5 - legSwing * 6, -9); ctx.lineTo(-7 - legSwing * 9, -3);
+    ctx.moveTo(4, -18); ctx.lineTo(5 + legSwing * 6, -9); ctx.lineTo(7 + legSwing * 9, -3); ctx.stroke();
+    ctx.fillStyle = '#f4f1df';
+    ctx.beginPath(); ctx.ellipse(-8 - legSwing * 9, -2, 7, 3.7, -.14, 0, Math.PI * 2); ctx.ellipse(6 + legSwing * 9, -2, 7, 3.7, -.14, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff7951';
-    ctx.beginPath(); ctx.ellipse(-9 - legSwing * 9, -1, 6, 3, -.16, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(5 + legSwing * 9, -1, 6, 3, -.16, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#f2bd8f'; ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(-8, -36); ctx.lineTo(-12 - armSwing * 5, -28); ctx.lineTo(-9 - armSwing * 9, -22);
-    ctx.moveTo(8, -36); ctx.lineTo(12 + armSwing * 5, -28); ctx.lineTo(9 + armSwing * 9, -22);
-    ctx.stroke();
-    const jacket = ctx.createLinearGradient(-10, -38, 10, -15);
-    jacket.addColorStop(0, '#69d8c2'); jacket.addColorStop(1, '#248b91');
-    ctx.fillStyle = jacket; ctx.beginPath(); ctx.roundRect(-10, -40, 20, 25, 7); ctx.fill();
-    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.moveTo(-7, -35); ctx.lineTo(7, -35); ctx.lineTo(5, -20); ctx.lineTo(0, -17); ctx.lineTo(-5, -20); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff2c2'; ctx.fillRect(-1, -34, 2, 13);
-    ctx.fillStyle = '#fff2c2'; ctx.beginPath(); ctx.arc(0, -18, 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f2bd8f'; ctx.beginPath(); ctx.arc(0, -49, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#38405c'; ctx.beginPath(); ctx.arc(0, -52, 8.5, Math.PI, Math.PI * 2); ctx.quadraticCurveTo(7, -51, 5, -48); ctx.quadraticCurveTo(1, -51, -5, -48); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.roundRect(-9, -57, 16, 5, 3); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(3, -52, 7, 2, -.12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#30364a'; ctx.beginPath(); ctx.arc(-3, -48, 1, 0, Math.PI * 2); ctx.arc(3, -48, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-8 - legSwing * 9, -4, 6.2, 3.4, -.14, 0, Math.PI * 2); ctx.ellipse(6 + legSwing * 9, -4, 6.2, 3.4, -.14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d3f36b'; ctx.fillRect(-12 - legSwing * 9, -5, 4, 1.5); ctx.fillRect(2 + legSwing * 9, -5, 4, 1.5);
+
+    const sleeve = ctx.createLinearGradient(-12, -38, 12, -20); sleeve.addColorStop(0, '#55cbb8'); sleeve.addColorStop(1, '#247d88');
+    const arm = (side, swing) => {
+      const shoulder = side * 8, elbow = side * 12 + swing * 4, wrist = side * 9 + swing * 8;
+      ctx.strokeStyle = sleeve; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(shoulder, -37); ctx.lineTo(elbow, -29); ctx.stroke();
+      ctx.strokeStyle = '#efbd91'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(elbow, -29); ctx.lineTo(wrist, -22); ctx.stroke();
+      ctx.fillStyle = '#efbd91'; ctx.beginPath(); ctx.arc(wrist, -21, 3.2, 0, Math.PI * 2); ctx.fill();
+    };
+    arm(-1, armSwing); arm(1, -armSwing);
+
+    const hoodie = ctx.createLinearGradient(-12, -42, 11, -14); hoodie.addColorStop(0, '#7be0ca'); hoodie.addColorStop(.56, '#35b7a8'); hoodie.addColorStop(1, '#217784');
+    ctx.fillStyle = hoodie; ctx.beginPath(); ctx.roundRect(-11, -42, 22, 28, 8); ctx.fill();
+    ctx.fillStyle = '#303858'; ctx.beginPath(); ctx.roundRect(-8, -21, 16, 8, 3); ctx.fill();
+    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.moveTo(-7, -35); ctx.lineTo(7, -35); ctx.lineTo(5, -22); ctx.lineTo(0, -19); ctx.lineTo(-5, -22); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff4c8'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(0, -23); ctx.stroke();
+    ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(-3, -27, 1, 0, Math.PI * 2); ctx.arc(3, -27, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff7951'; ctx.beginPath(); ctx.arc(0, -37, 3, 0, Math.PI * 2); ctx.fill();
+
+    // Face, curls and a lime cap make this an original, recognizable character.
+    ctx.fillStyle = '#efbd91'; ctx.beginPath(); ctx.arc(-9, -48, 2, 0, Math.PI * 2); ctx.arc(9, -48, 2, 0, Math.PI * 2); ctx.arc(0, -49, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#303858'; ctx.beginPath(); ctx.arc(0, -52, 8.7, Math.PI, Math.PI * 2); ctx.quadraticCurveTo(8, -50, 6, -47); ctx.quadraticCurveTo(3, -51, 0, -48); ctx.quadraticCurveTo(-4, -51, -7, -47); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.roundRect(-9, -58, 16, 5, 3); ctx.fill(); ctx.beginPath(); ctx.ellipse(3, -53, 7, 2.2, -.12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#27344a'; ctx.beginPath(); ctx.arc(-3, -48, 1, 0, Math.PI * 2); ctx.arc(3, -48, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a45046'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0, -45, 2.2, .2, Math.PI - .2); ctx.stroke();
     ctx.restore();
   }
   function drawRoadScenery(w) {
@@ -189,6 +250,17 @@
     ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.roundRect(-width * .3, height * .08, width * .6, height * .1, size * .05); ctx.fill();
     ctx.restore();
   }
+  function burstRunnerStars(x, y) {
+    for (let i = 0; i < 12; i++) {
+      const angle = Math.PI * 2 * i / 12, speed = 1 + Math.random() * 2.2;
+      runnerParticles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - .7, life: 0, color: i % 3 === 0 ? '#fff5bf' : i % 2 ? '#d3f36b' : '#ffb96b' });
+    }
+  }
+  function drawRunnerParticles() {
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px sans-serif';
+    runnerParticles.forEach(p => { ctx.globalAlpha = Math.max(0, 1 - p.life / 28); ctx.fillStyle = p.color; ctx.fillText('✦', p.x, p.y); });
+    ctx.restore();
+  }
   function drawRoad() {
     const w = canvas.width, h = canvas.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -215,8 +287,9 @@
         ctx.save(); ctx.translate(x, o.y); ctx.rotate(runnerFrame * .04); ctx.shadowColor = '#ffe77a'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffe77a'; ctx.font = 'bold ' + Math.round(size) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 0, 0); ctx.restore();
       } else drawTrafficCar(x, o.y, size, o.color);
     });
-    const x = laneX(lane, 365), lift = jump > 0 ? Math.sin((40 - jump) / 40 * Math.PI) * 48 : 0, py = 365 - lift;
-    ctx.fillStyle = 'rgba(24,29,43,.22)'; ctx.beginPath(); ctx.ellipse(x, 371, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    const x = laneX(runnerLanePosition, 365), lift = jump > 0 ? Math.sin((40 - jump) / 40 * Math.PI) * 48 : 0, py = 365 - lift;
+    drawRunnerParticles();
+    ctx.fillStyle = 'rgba(24,29,43,.22)'; ctx.beginPath(); ctx.ellipse(x, 371, 16 + lift * .08, Math.max(2, 5 - lift * .04), 0, 0, Math.PI * 2); ctx.fill();
     drawRunnerCharacter(x, py);
   }
 function memoryCardRect(index) {
@@ -288,7 +361,7 @@ function memoryCardRect(index) {
     cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
     if (gameMode === 'memory') { startMemoryGame(); return; }
     scoreCaption.textContent = 'SCORE'; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
-    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerFrame = 0; roadOffset = 0; jump = 0; startRunnerMusic(); }
+    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerLanePosition = 1; runnerParticles = []; runnerFrame = 0; roadOffset = 0; jump = 0; startRunnerMusic(); }
     else { drops = []; frame = 0; player.x = canvas.width / 2; }
     tick();
   }
@@ -303,6 +376,10 @@ function memoryCardRect(index) {
   }
   function tickRunner() {
     runnerFrame++; roadOffset = (roadOffset + 5) % 42;
+    runnerLanePosition += (lane - runnerLanePosition) * .24;
+    if (Math.abs(lane - runnerLanePosition) < .025) runnerLanePosition = lane;
+    runnerParticles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .045; p.life++; });
+    runnerParticles = runnerParticles.filter(p => p.life < 28);
     if (jump > 0) jump--;
     if (runnerFrame % Math.max(22, 52 - Math.floor(score / 10)) === 0) {
       const laneChoice = Math.floor(Math.random() * 3), roll = Math.random();
@@ -311,11 +388,11 @@ function memoryCardRect(index) {
     }
     const speed = 3.4 + Math.min(4, score * .008);
     obstacles.forEach(o => { o.y += speed; });
-    const approachingCar = obstacles.find(o => o.type === 'car' && o.lane === lane && o.y >= 280 && !o.soundPlayed);
-    if (approachingCar) { approachingCar.soundPlayed = true; if (Date.now() - lastCarSoundAt > 900) { playRunnerSound('car'); lastCarSoundAt = Date.now(); } }
-    const collision = obstacles.find(o => o.lane === lane && o.y > 340 && o.y < 380);
+    const approachingCar = obstacles.find(o => o.type === 'car' && Math.abs(o.lane - runnerLanePosition) < .55 && o.y >= 280 && !o.soundPlayed);
+    if (approachingCar) { approachingCar.soundPlayed = true; if (Date.now() - lastCarSoundAt > 900) { playRunnerSound('car', (runnerLanePosition - 1) * .55); lastCarSoundAt = Date.now(); } }
+    const collision = obstacles.find(o => Math.abs(o.lane - runnerLanePosition) < .36 && o.y > 340 && o.y < 380);
     if (collision) {
-      if (collision.type === 'star') { score += 10; obstacles = obstacles.filter(o => o !== collision); }
+      if (collision.type === 'star') { score += 10; burstRunnerStars(laneX(collision.lane, collision.y), collision.y); playRunnerSound('star', (runnerLanePosition - 1) * .4); obstacles = obstacles.filter(o => o !== collision); }
       else if (collision.type === 'car' && jump > 0) obstacles = obstacles.filter(o => o !== collision);
       else return endGame();
     }
@@ -350,7 +427,7 @@ function memoryCardRect(index) {
   document.querySelector('.modal-close').addEventListener('click', closeGame);
   soundToggle.addEventListener('click', () => {
     runnerMuted = !runnerMuted;
-    if (runnerAudio && runnerMaster) runnerMaster.gain.setTargetAtTime(runnerMuted ? 0 : .68, runnerAudio.currentTime, .04);
+    if (runnerAudio && runnerMaster) runnerMaster.gain.setTargetAtTime(runnerMuted ? 0 : .7, runnerAudio.currentTime, .04);
     soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
     soundToggle.setAttribute('aria-pressed', String(runnerMuted));
     soundToggle.setAttribute('aria-label', runnerMuted ? 'Turn game music and effects on' : 'Mute game music and effects');
@@ -364,8 +441,8 @@ function memoryCardRect(index) {
     if (gameMode === 'runner') {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
       if (!e.repeat && running) {
-        if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') lane = Math.max(0, lane - 1);
-        if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') lane = Math.min(2, lane + 1);
+        if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') { const before = lane; lane = Math.max(0, lane - 1); if (lane !== before) playRunnerSound('lane', -.35); }
+        if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') { const before = lane; lane = Math.min(2, lane + 1); if (lane !== before) playRunnerSound('lane', .35); }
         if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) { jump = 40; playRunnerSound('jump'); }
       }
       return;
@@ -377,8 +454,8 @@ function memoryCardRect(index) {
   canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * canvas.width;
     if (gameMode === 'runner') {
-      if (x < canvas.width * .34) lane = Math.max(0, lane - 1);
-      else if (x > canvas.width * .66) lane = Math.min(2, lane + 1);
+      if (x < canvas.width * .34) { const before = lane; lane = Math.max(0, lane - 1); if (lane !== before) playRunnerSound('lane', -.35); }
+      else if (x > canvas.width * .66) { const before = lane; lane = Math.min(2, lane + 1); if (lane !== before) playRunnerSound('lane', .35); }
       else if (jump === 0) { jump = 40; playRunnerSound('jump'); }
     } else if (gameMode === 'memory') handleMemoryTap(e);
     else touchX = x;
