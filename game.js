@@ -66,6 +66,38 @@
     const left = 235 - 158 * p, right = 485 + 158 * p;
     return left + (right - left) * (which + .5) / 3;
   }
+  function drawRunnerCharacter(x, feetY) {
+    const stride = Math.sin(runnerFrame * .32), airborne = jump > 0;
+    const legSwing = airborne ? .9 : stride * .72, armSwing = airborne ? -.8 : -stride * .62;
+    ctx.save(); ctx.translate(x, feetY);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#514b7b'; ctx.beginPath(); ctx.roundRect(-15, -39, 8, 17, 4); ctx.fill();
+    ctx.fillStyle = '#d3f36b'; ctx.fillRect(-14, -34, 2, 7);
+    ctx.strokeStyle = '#33445f'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-4, -17); ctx.lineTo(-5 - legSwing * 6, -8); ctx.lineTo(-7 - legSwing * 9, -1);
+    ctx.moveTo(4, -17); ctx.lineTo(5 + legSwing * 6, -8); ctx.lineTo(7 + legSwing * 9, -1);
+    ctx.stroke();
+    ctx.fillStyle = '#ff7951';
+    ctx.beginPath(); ctx.ellipse(-9 - legSwing * 9, -1, 6, 3, -.16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(5 + legSwing * 9, -1, 6, 3, -.16, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f2bd8f'; ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-8, -36); ctx.lineTo(-12 - armSwing * 5, -28); ctx.lineTo(-9 - armSwing * 9, -22);
+    ctx.moveTo(8, -36); ctx.lineTo(12 + armSwing * 5, -28); ctx.lineTo(9 + armSwing * 9, -22);
+    ctx.stroke();
+    const jacket = ctx.createLinearGradient(-10, -38, 10, -15);
+    jacket.addColorStop(0, '#ff946d'); jacket.addColorStop(1, '#f05f4a');
+    ctx.fillStyle = jacket; ctx.beginPath(); ctx.roundRect(-10, -40, 20, 25, 7); ctx.fill();
+    ctx.fillStyle = '#ffe886'; ctx.fillRect(-1, -35, 2, 16);
+    ctx.fillStyle = '#fff2c2'; ctx.beginPath(); ctx.arc(0, -18, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2bd8f'; ctx.beginPath(); ctx.arc(0, -49, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38405c'; ctx.beginPath(); ctx.arc(0, -52, 8.5, Math.PI, Math.PI * 2); ctx.quadraticCurveTo(7, -51, 5, -48); ctx.quadraticCurveTo(1, -51, -5, -48); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.roundRect(-9, -57, 16, 5, 3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(3, -52, 7, 2, -.12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#30364a'; ctx.beginPath(); ctx.arc(-3, -48, 1, 0, Math.PI * 2); ctx.arc(3, -48, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   function drawRoad() {
     const w = canvas.width, h = canvas.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -95,12 +127,8 @@
       }
     });
     const x = laneX(lane, 365), lift = jump > 0 ? Math.sin((40 - jump) / 40 * Math.PI) * 48 : 0, py = 365 - lift;
-    ctx.fillStyle = 'rgba(24,29,43,.2)'; ctx.beginPath(); ctx.ellipse(x, 371, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffdb9b'; ctx.beginPath(); ctx.arc(x, py - 22, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff7951'; ctx.beginPath(); ctx.roundRect(x - 10, py - 13, 20, 19, 6); ctx.fill();
-    ctx.strokeStyle = '#374b75'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - 5, py + 5); ctx.lineTo(x - 9, py + 15); ctx.moveTo(x + 5, py + 5); ctx.lineTo(x + 9, py + 15); ctx.stroke();
-    ctx.lineCap = 'butt';
+    ctx.fillStyle = 'rgba(24,29,43,.22)'; ctx.beginPath(); ctx.ellipse(x, 371, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    drawRunnerCharacter(x, py);
   }
 function memoryCardRect(index) {
     const column = index % 4, row = Math.floor(index / 4), marginX = 38, top = 34, gapX = 12, gapY = 12;
