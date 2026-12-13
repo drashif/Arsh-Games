@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-labelledby="title desc">
+  <title id="title">Road Run</title><desc id="desc">A runner races through a sunset city while colorful cars approach on a three-lane road.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#72bfd0"/><stop offset=".58" stop-color="#f2c78f"/><stop offset="1" stop-color="#f5a47a"/></linearGradient>
+    <radialGradient id="sun"><stop stop-color="#fff9cf"/><stop offset=".65" stop-color="#ffe99d"/><stop offset="1" stop-color="#ffca8070"/></radialGradient>
+    <linearGradient id="road" x2="1"><stop stop-color="#303747"/><stop offset=".5" stop-color="#535568"/><stop offset="1" stop-color="#303747"/></linearGradient>
+    <linearGradient id="mintCar" x2="1" y2="1"><stop stop-color="#b6f1d5"/><stop offset=".3" stop-color="#34ac9c"/><stop offset=".72" stop-color="#247d83"/><stop offset="1" stop-color="#263349"/></linearGradient>
+    <linearGradient id="coralCar" x2="1" y2="1"><stop stop-color="#ffbb75"/><stop offset=".33" stop-color="#ff8058"/><stop offset=".8" stop-color="#d94f4f"/><stop offset="1" stop-color="#283148"/></linearGradient>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#e1fff3"/><stop offset="1" stop-color="#4f7f98"/></linearGradient>
+    <linearGradient id="jacket" x2="0" y2="1"><stop stop-color="#72e2cc"/><stop offset="1" stop-color="#167985"/></linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <rect width="720" height="440" fill="url(#sky)"/>
+  <circle cx="568" cy="110" r="76" fill="url(#sun)"/>
+  <g fill="#fff" opacity=".55"><path d="M91 105c0-11 9-19 20-19 5-14 27-16 35-2 15-2 24 7 24 19 0 8-7 14-17 14h-45c-10 0-17-5-17-12Z"/><path d="M420 145c0-8 7-14 15-14 4-11 20-13 27-2 11-1 18 5 18 14 0 6-5 10-12 10h-36c-7 0-12-3-12-8Z" opacity=".7"/></g>
+  <g fill="#718f91" opacity=".78"><path d="M0 218h43v-48h28v48h13v-72h35v72h22v-57h27v57h14v-81h42v81h17v-53h32v53H0Z"/><path d="M468 218v-68h30v68h18v-91h39v91h17v-56h30v56h17v-73h40v73h61v12H468Z" fill="#698b8d"/></g>
+  <path d="M0 218c58-51 121-48 190 0v51H0Z" fill="#84ae8e"/><path d="M430 220c80-63 193-60 290-2v51H430Z" fill="#719d83"/>
+  <path d="M268 192h184L720 440H0Z" fill="#d69070" opacity=".72"/><path d="M283 192h154L656 440H64Z" fill="url(#road)"/>
+  <path d="M283 192 64 440M437 192l219 248" fill="none" stroke="#ffe8ae" stroke-width="5" opacity=".9"/>
+  <path d="M360 194v246" fill="none" stroke="#fff4d6" stroke-width="4" stroke-dasharray="8 22" opacity=".9"/>
+  <path d="M321 194 204 440M399 194l117 246" fill="none" stroke="#fff4d6" stroke-width="3" stroke-dasharray="6 22" opacity=".66"/>
+  <g transform="translate(484 272) scale(.73)">
+    <ellipse cy="51" rx="66" ry="19" fill="#171d2b" opacity=".34" filter="url(#shadow)"/>
+    <path d="M-47-43Q0-57 47-43l23 34-8 72Q0 83-62 63l-8-72Z" fill="#222a3a"/>
+    <path d="M-43-44Q0-53 43-44l22 38-8 64Q0 77-57 58l-8-64Z" fill="url(#mintCar)" stroke="#d8ffe9" stroke-opacity=".5" stroke-width="3"/>
+    <path d="M-30-33Q0-43 30-33l14 28Q0 3-44-5Z" fill="url(#glass)" stroke="#f2fff0" stroke-width="3"/>
+    <path d="M0-37v37M-33-23l-13 18M33-23l13 18" stroke="#efffeb" stroke-opacity=".72" stroke-width="3"/>
+    <path d="M-48 1Q0-8 48 1l7 28Q0 42-55 29Z" fill="#5ac3ac" opacity=".9"/>
+    <path d="M-46 35h16v11h-16zm76 0h16v11H30Z" rx="4" fill="#fff4b9"/><path d="M-22 45h44v10h-44Z" fill="#273348"/><path d="M-51 62Q0 78 51 62" fill="none" stroke="#d8fff0" stroke-width="4"/>
+    <path d="M-64-15h12v34h-12zm116 0h12v34H52Z" fill="#202533"/>
+  </g>
+  <g transform="translate(248 248) scale(.4)">
+    <path d="M-47-43Q0-57 47-43l23 34-8 72Q0 83-62 63l-8-72Z" fill="#222a3a"/>
+    <path d="M-43-44Q0-53 43-44l22 38-8 64Q0 77-57 58l-8-64Z" fill="url(#coralCar)"/>
+    <path d="M-30-33Q0-43 30-33l14 28Q0 3-44-5Z" fill="url(#glass)" stroke="#f2fff0" stroke-width="3"/>
+    <path d="M-46 35h16v11h-16zm76 0h16v11H30Z" fill="#fff4b9"/><path d="M-22 45h44v10h-44Z" fill="#273348"/>
+  </g>
+  <g transform="translate(359 378)">
+    <ellipse cy="5" rx="34" ry="9" fill="#18202e" opacity=".34"/>
+    <path d="M-7-30l-13 24 10 6 16-22m-1-8 12 23-9 7-15-21" fill="none" stroke="#29364f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-11-63l-13 18 10 6 15-17m10-6 13 18-9 6-15-18" fill="none" stroke="#18838a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M-7-29l-16 24 11 4 16-21m7-7 15 23-11 4-14-20" fill="none" stroke="#ff8156" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-13-70Q0-77 13-70l9 35Q0-25-22-35Z" fill="url(#jacket)" stroke="#d3f36b" stroke-width="3"/>
+    <path d="M0-69v28m-8-17h16" stroke="#fff4c8" stroke-width="3" stroke-linecap="round"/>
+    <circle cy="-88" r="14" fill="#efbd91"/><path d="M-14-91q2-16 17-15 11 1 14 13l-9-4-7 6-8-4Z" fill="#303858"/>
+    <path d="M-14-101h26q5 0 6 5H-15Z" fill="#d3f36b"/><path d="M-2-85h2m7 0h2" stroke="#26364c" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g fill="#fff0a0" font-family="Arial,sans-serif" font-size="25"><text x="95" y="325">✦</text><text x="580" y="224" font-size="18">✦</text><text x="552" y="354" font-size="20">✦</text></g>
+  <g stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"><path d="M65 347h76M155 366h41M536 180h44M87 208h55"/></g>
+  <text x="34" y="400" fill="#fff" font-family="Arial Black,Arial,sans-serif" font-size="31" font-weight="900" letter-spacing="-1">ROAD RUN</text>
+  <text x="36" y="418" fill="#e6f3d0" font-family="Arial,sans-serif" font-size="9" font-weight="700" letter-spacing="3">DODGE • JUMP • RUN</text>
+</svg>

@@ -34,9 +34,11 @@
       ? 'Flip two cards at a time and find all six matching pairs.'
       : runner ? 'Dodge colorful cars, jump clear of traffic and collect stars.'
       : 'Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side';
-    soundToggle.hidden = gameMode !== 'runner';
-    soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
-    soundToggle.setAttribute('aria-pressed', String(runnerMuted));
+    if (soundToggle) {
+      soundToggle.hidden = gameMode !== 'runner';
+      soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
+      soundToggle.setAttribute('aria-pressed', String(runnerMuted));
+    }
     scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
     scoreLabel.textContent = memory ? '0/6' : '0';
     gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → or A/D: lanes · ↑ or Space: jump' : 'Use the arrow keys to move';
@@ -445,7 +447,7 @@ function memoryCardRect(index) {
     siteIdError.textContent = ''; document.body.classList.add('site-unlocked'); siteAccess.classList.add('hidden');
   });
   document.querySelector('.modal-close').addEventListener('click', closeGame);
-  soundToggle.addEventListener('click', () => {
+  if (soundToggle) soundToggle.addEventListener('click', () => {
     runnerMuted = !runnerMuted;
     if (runnerAudio && runnerMaster) runnerMaster.gain.setTargetAtTime(runnerMuted ? 0 : .7, runnerAudio.currentTime, .04);
     soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
