@@ -44,7 +44,8 @@
     document.body.style.overflow = 'hidden'; drawScene(); document.querySelector('#start-game').focus();
   }
   function closeGame() {
-    modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true');
+    modal.classList.remove('open', 'game-playing'); modal.setAttribute('aria-hidden', 'true');
+    if (document.fullscreenElement === modal) document.exitFullscreen().catch(() => {});
     document.body.style.overflow = ''; stopGame(); keys.clear(); memoryReady = false;
   }
   function drawDodge() {
@@ -164,6 +165,8 @@ function memoryCardRect(index) {
     overlay.querySelector('#start-game').innerHTML = 'Play again <span>→</span>';
   }
   function startGame() {
+    modal.classList.add('game-playing');
+    if (modal.requestFullscreen && !document.fullscreenElement) modal.requestFullscreen().catch(() => {});
     cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
     if (gameMode === 'memory') { startMemoryGame(); return; }
     scoreCaption.textContent = 'SCORE'; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
