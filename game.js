@@ -66,6 +66,25 @@
     const left = 235 - 158 * p, right = 485 + 158 * p;
     return left + (right - left) * (which + .5) / 3;
   }
+  let runnerAudio = null;
+  function prepareRunnerAudio() {
+    const AudioApi = window.AudioContext || window.webkitAudioContext;
+    if (!AudioApi) return null;
+    if (!runnerAudio) runnerAudio = new AudioApi();
+    if (runnerAudio.state === 'suspended') runnerAudio.resume().catch(() => {});
+    return runnerAudio;
+  }
+  function playRunnerSound(kind) {
+    const audio = prepareRunnerAudio(); if (!audio) return;
+    const now = audio.currentTime, oscillator = audio.createOscillator(), volume = audio.createGain();
+    const isJump = kind === 'jump', duration = isJump ? .2 : .62;
+    oscillator.type = isJump ? 'triangle' : 'sawtooth';
+    oscillator.frequency.setValueAtTime(isJump ? 360 : 260, now);
+    oscillator.frequency.exponentialRampToValueAtTime(isJump ? 760 : 72, now + duration);
+    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(isJump ? .075 : .11, now + .025);
+    volume.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    oscillator.connect(volume); volume.connect(audio.destination); oscillator.start(now); oscillator.stop(now + duration + .02);
+  }
   function drawRunnerCharacter(x, feetY) {
     const stride = Math.sin(runnerFrame * .32), airborne = jump > 0;
     const legSwing = airborne ? .9 : stride * .72, armSwing = airborne ? -.8 : -stride * .62;
@@ -98,11 +117,30 @@
     ctx.fillStyle = '#30364a'; ctx.beginPath(); ctx.arc(-3, -48, 1, 0, Math.PI * 2); ctx.arc(3, -48, 1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  function drawRoadScenery(w) {
+    const sun = ctx.createRadialGradient(574, 112, 4, 574, 112, 58);
+    sun.addColorStop(0, '#fff8cb'); sun.addColorStop(.72, '#ffe89a'); sun.addColorStop(1, '#ffe89a00');
+    ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(574, 112, 58, 0, Math.PI * 2); ctx.fill();
+    const cloud = (x, y, scale) => {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.fillStyle = 'rgba(255,255,255,.48)';
+      ctx.beginPath(); ctx.arc(-18, 4, 12, 0, Math.PI * 2); ctx.arc(-4, -3, 17, 0, Math.PI * 2); ctx.arc(13, 3, 12, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    };
+    cloud(110 + (roadOffset * .18) % (w + 120), 76, .8); cloud(338 - (roadOffset * .12) % (w + 100), 128, .58);
+    ctx.fillStyle = '#81999a';
+    for (let i = 0; i < 8; i++) {
+      const bw = 18 + (i * 13 % 17), bh = 22 + (i * 19 % 38), bx = i < 4 ? 12 + i * 24 : 610 + (i - 4) * 25;
+      ctx.fillRect(bx, 218 - bh, bw, bh);
+      ctx.fillStyle = 'rgba(255,241,180,.48)';
+      for (let wy = 226 - bh; wy < 214; wy += 10) for (let wx = bx + 5; wx < bx + bw - 3; wx += 9) ctx.fillRect(wx, wy, 3, 4);
+      ctx.fillStyle = '#81999a';
+    }
+  }
   function drawRoad() {
     const w = canvas.width, h = canvas.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#99d7d7'); sky.addColorStop(.39, '#f2d9a0'); sky.addColorStop(.4, '#82ad7d'); sky.addColorStop(1, '#a8d7c2');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    drawRoadScenery(w);
     ctx.fillStyle = '#779f79'; ctx.beginPath(); ctx.moveTo(0, 170); ctx.quadraticCurveTo(130, 75, 260, 170); ctx.lineTo(260, 230); ctx.lineTo(0, 230); ctx.fill();
     ctx.fillStyle = '#8bb58a'; ctx.beginPath(); ctx.moveTo(440, 180); ctx.quadraticCurveTo(560, 90, 720, 170); ctx.lineTo(720, 230); ctx.lineTo(440, 230); ctx.fill();
     ctx.fillStyle = '#4b4c5c'; ctx.beginPath(); ctx.moveTo(235, 112); ctx.lineTo(485, 112); ctx.lineTo(645, h); ctx.lineTo(75, h); ctx.closePath(); ctx.fill();
@@ -194,6 +232,7 @@ function memoryCardRect(index) {
   }
   function startGame() {
     modal.classList.add('game-playing');
+    if (gameMode === 'runner') prepareRunnerAudio();
     if (modal.requestFullscreen && !document.fullscreenElement) modal.requestFullscreen().catch(() => {});
     cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
     if (gameMode === 'memory') { startMemoryGame(); return; }
@@ -205,6 +244,7 @@ function memoryCardRect(index) {
   function stopGame() { running = false; cancelAnimationFrame(raf); clearTimeout(memoryTimer); }
   function endGame() {
     stopGame(); overlay.classList.remove('hidden');
+    if (gameMode === 'runner') playRunnerSound('lose');
     overlay.querySelector('h3').textContent = gameMode === 'runner' ? 'Great run!' : 'Nice run!';
     overlay.querySelector('p').textContent = 'You scored ' + score + '. Want another go?';
     overlay.querySelector('#start-game').innerHTML = 'Play again <span>→</span>';
@@ -265,7 +305,7 @@ function memoryCardRect(index) {
       if (!e.repeat && running) {
         if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') lane = Math.max(0, lane - 1);
         if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') lane = Math.min(2, lane + 1);
-        if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) jump = 40;
+        if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) { jump = 40; playRunnerSound('jump'); }
       }
       return;
     }
@@ -278,7 +318,7 @@ function memoryCardRect(index) {
     if (gameMode === 'runner') {
       if (x < canvas.width * .34) lane = Math.max(0, lane - 1);
       else if (x > canvas.width * .66) lane = Math.min(2, lane + 1);
-      else if (jump === 0) jump = 40;
+      else if (jump === 0) { jump = 40; playRunnerSound('jump'); }
     } else if (gameMode === 'memory') handleMemoryTap(e);
     else touchX = x;
   });
