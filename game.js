@@ -140,10 +140,18 @@
   }
   function playMusicNote(frequency, when, length, type, loudness, pan = 0) {
     if (!runnerAudio || !runnerMaster || runnerMuted || !frequency) return;
-    const oscillator = runnerAudio.createOscillator(), volume = runnerAudio.createGain();
+    const oscillator = runnerAudio.createOscillator(), filter = runnerAudio.createBiquadFilter(), volume = runnerAudio.createGain();
     oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, when);
-    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(loudness, when + .035); volume.gain.exponentialRampToValueAtTime(.0001, when + length);
-    routeRunnerVoice(oscillator, volume, pan); oscillator.start(when); oscillator.stop(when + length + .03);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(type === 'sine' ? 1500 : 3200, when); filter.frequency.exponentialRampToValueAtTime(type === 'sine' ? 950 : 1900, when + length);
+    filter.Q.value = .45; oscillator.connect(filter);
+    volume.gain.setValueAtTime(.0001, when); volume.gain.exponentialRampToValueAtTime(loudness, when + Math.min(.07, length * .2)); volume.gain.exponentialRampToValueAtTime(.0001, when + length);
+    routeRunnerVoice(filter, volume, pan); oscillator.start(when); oscillator.stop(when + length + .03);
+    if (type === 'triangle' && length < .3 && loudness > .025) {
+      const sparkle = runnerAudio.createOscillator(), sparkleGain = runnerAudio.createGain();
+      sparkle.type = 'sine'; sparkle.frequency.setValueAtTime(frequency * 2, when);
+      sparkleGain.gain.setValueAtTime(.0001, when); sparkleGain.gain.exponentialRampToValueAtTime(loudness * .17, when + .04); sparkleGain.gain.exponentialRampToValueAtTime(.0001, when + length * .8);
+      routeRunnerVoice(sparkle, sparkleGain, pan); sparkle.start(when); sparkle.stop(when + length);
+    }
   }
   function playMusicPercussion(when) {
     if (!runnerAudio || runnerMuted) return;
@@ -155,18 +163,20 @@
   function startRunnerMusic() {
     if (!prepareRunnerAudio()) return;
     clearInterval(musicTimer); musicStep = 0;
-    const melody = [659, 0, 784, 880, 0, 784, 659, 587, 0, 659, 784, 0, 880, 0, 784, 659, 587, 0, 659, 784, 0, 880, 784, 659, 523, 0, 659, 784, 0, 659, 587, 0];
-    const chords = [[147, 220, 294], [110, 165, 220], [123, 185, 247], [98, 147, 196]], bass = [73.4, 55, 61.7, 49];
+    const melody = [587, 0, 740, 880, 0, 740, 659, 587, 0, 659, 740, 0, 880, 0, 988, 880, 659, 0, 880, 988, 0, 880, 740, 659, 0, 740, 880, 0, 988, 0, 880, 740, 587, 0, 740, 988, 0, 880, 740, 587, 0, 659, 740, 0, 880, 740, 659, 0, 784, 0, 988, 1175, 0, 988, 880, 784, 0, 880, 988, 0, 1175, 0, 988, 880];
+    const chords = [[146.8, 220, 370], [110, 164.8, 277.2], [123.5, 185, 293.7], [98, 146.8, 246.9]];
+    const bass = [73.4, 55, 61.7, 49];
     musicTimer = setInterval(() => {
       if (!runnerAudio) return;
-      const step = musicStep++ % 32, when = runnerAudio.currentTime + .035, bar = Math.floor(step / 8);
-      if (melody[step]) playMusicNote(melody[step], when, .22, 'triangle', .047);
-      if (step % 8 === 0) {
-        playMusicNote(bass[bar], when, .58, 'sine', .085);
-        chords[bar].forEach((note, index) => playMusicNote(note, when + index * .012, .72, 'triangle', .016, (index - 1) * .42));
+      const step = musicStep++ % melody.length, when = runnerAudio.currentTime + .04, bar = Math.floor(step / 16);
+      if (melody[step]) playMusicNote(melody[step], when, .23, 'triangle', .043);
+      if (step % 16 === 0) {
+        playMusicNote(bass[bar], when, .72, 'sine', .09);
+        chords[bar].forEach((note, index) => playMusicNote(note, when + index * .018, 1.2, 'sine', .026, (index - 1) * .48));
       }
-      if (step % 4 === 2) playMusicPercussion(when);
-    }, 160);
+      if (step % 4 === 0) playMusicNote(52, when, .13, 'sine', .045);
+      if (step % 8 === 4) playMusicPercussion(when);
+    }, 150);
   }
   function stopRunnerMusic() { clearInterval(musicTimer); musicTimer = 0; }
   function drawRunnerCharacter(x, feetY) {
@@ -222,7 +232,7 @@
       ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.fillStyle = 'rgba(255,255,255,.48)';
       ctx.beginPath(); ctx.arc(-18, 4, 12, 0, Math.PI * 2); ctx.arc(-4, -3, 17, 0, Math.PI * 2); ctx.arc(13, 3, 12, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     };
-    cloud(110 + (roadOffset * .18) % (w + 120), 76, .8); cloud(338 - (roadOffset * .12) % (w + 100), 128, .58);
+    cloud(110 + (runnerFrame * .08) % (w + 150), 76, .8); cloud(338 - (runnerFrame * .045) % (w + 150), 128, .58);
     ctx.fillStyle = '#81999a';
     for (let i = 0; i < 8; i++) {
       const bw = 18 + (i * 13 % 17), bh = 22 + (i * 19 % 38), bx = i < 4 ? 12 + i * 24 : 610 + (i - 4) * 25;
@@ -233,21 +243,31 @@
     }
   }
   function drawTrafficCar(x, y, size, color) {
-    const width = size * 1.34, height = size * 1.62;
+    const width = size * 1.52, height = size * 1.72;
     ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(23,26,35,.28)'; ctx.beginPath(); ctx.ellipse(0, height * .44, width * .62, height * .11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#252a38';
-    ctx.beginPath(); ctx.roundRect(-width * .53, -height * .29, width * .18, height * .42, size * .08); ctx.roundRect(width * .35, -height * .29, width * .18, height * .42, size * .08); ctx.roundRect(-width * .53, height * .12, width * .18, height * .35, size * .08); ctx.roundRect(width * .35, height * .12, width * .18, height * .35, size * .08); ctx.fill();
-    const paint = ctx.createLinearGradient(-width * .5, 0, width * .5, 0); paint.addColorStop(0, '#30384c'); paint.addColorStop(.18, color); paint.addColorStop(.82, color); paint.addColorStop(1, '#343b50');
-    ctx.fillStyle = paint; ctx.beginPath(); ctx.roundRect(-width / 2, -height / 2, width, height, size * .22); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.roundRect(-width * .36, -height * .42, width * .72, height * .14, size * .12); ctx.fill();
-    const glass = ctx.createLinearGradient(0, -height * .32, 0, height * .08); glass.addColorStop(0, '#b8eff2'); glass.addColorStop(1, '#557f9a');
-    ctx.fillStyle = glass; ctx.beginPath(); ctx.roundRect(-width * .34, -height * .31, width * .68, height * .34, size * .12); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = Math.max(1, size * .035); ctx.beginPath(); ctx.moveTo(0, -height * .29); ctx.lineTo(0, height * .015); ctx.stroke();
-    ctx.fillStyle = '#fff2b2'; ctx.shadowColor = '#fff2b2'; ctx.shadowBlur = size * .2;
-    ctx.beginPath(); ctx.roundRect(-width * .38, height * .25, width * .22, height * .09, size * .04); ctx.roundRect(width * .16, height * .25, width * .22, height * .09, size * .04); ctx.fill(); ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ff7266'; ctx.beginPath(); ctx.roundRect(-width * .36, height * .38, width * .2, height * .07, size * .03); ctx.roundRect(width * .16, height * .38, width * .2, height * .07, size * .03); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.roundRect(-width * .3, height * .08, width * .6, height * .1, size * .05); ctx.fill();
+    ctx.fillStyle = 'rgba(24,28,40,.3)'; ctx.beginPath(); ctx.ellipse(1, height * .44, width * .64, height * .13, 0, 0, Math.PI * 2); ctx.fill();
+    // Deep wheels and the offset lower shell create a raised 3D silhouette.
+    ctx.fillStyle = '#202637';
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.roundRect(side * width * .38 - width * .09, -height * .2, width * .18, height * .32, size * .09); ctx.roundRect(side * width * .38 - width * .09, height * .16, width * .18, height * .29, size * .09); ctx.fill();
+      ctx.fillStyle = '#8492a0'; ctx.beginPath(); ctx.ellipse(side * width * .38, -height * .07, width * .045, height * .075, 0, 0, Math.PI * 2); ctx.ellipse(side * width * .38, height * .29, width * .045, height * .065, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#202637';
+    }
+    ctx.fillStyle = '#263145'; ctx.beginPath(); ctx.moveTo(-width * .3, -height * .49); ctx.lineTo(width * .3, -height * .49); ctx.lineTo(width * .49, -height * .16); ctx.lineTo(width * .44, height * .39); ctx.quadraticCurveTo(0, height * .54, -width * .44, height * .39); ctx.lineTo(-width * .49, -height * .16); ctx.closePath(); ctx.fill();
+    const paint = ctx.createLinearGradient(-width * .45, -height * .3, width * .4, height * .35);
+    paint.addColorStop(0, '#fff8e7'); paint.addColorStop(.14, color); paint.addColorStop(.58, color); paint.addColorStop(1, '#273145');
+    ctx.fillStyle = paint; ctx.beginPath(); ctx.moveTo(-width * .31, -height * .48); ctx.quadraticCurveTo(0, -height * .54, width * .31, -height * .48); ctx.lineTo(width * .47, -height * .13); ctx.lineTo(width * .42, height * .34); ctx.quadraticCurveTo(0, height * .49, -width * .42, height * .34); ctx.lineTo(-width * .47, -height * .13); ctx.closePath(); ctx.fill();
+    // Sloped glass, roof, and side windows catch the sunset light.
+    const glass = ctx.createLinearGradient(0, -height * .36, 0, height * .04); glass.addColorStop(0, '#e4fbf6'); glass.addColorStop(.48, '#82b9c0'); glass.addColorStop(1, '#395d74');
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.moveTo(-width * .27, -height * .35); ctx.quadraticCurveTo(0, -height * .42, width * .27, -height * .35); ctx.lineTo(width * .36, -height * .06); ctx.quadraticCurveTo(0, height * .01, -width * .36, -height * .06); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.66)'; ctx.lineWidth = Math.max(1, size * .035); ctx.beginPath(); ctx.moveTo(0, -height * .39); ctx.lineTo(0, -height * .02); ctx.moveTo(-width * .3, -height * .28); ctx.lineTo(-width * .43, -height * .1); ctx.moveTo(width * .3, -height * .28); ctx.lineTo(width * .43, -height * .1); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.17)'; ctx.beginPath(); ctx.moveTo(-width * .4, -height * .1); ctx.lineTo(-width * .31, -height * .43); ctx.lineTo(-width * .24, -height * .4); ctx.lineTo(-width * .31, -height * .08); ctx.closePath(); ctx.fill();
+    const hood = ctx.createLinearGradient(0, 0, 0, height * .34); hood.addColorStop(0, color); hood.addColorStop(1, '#b84d45');
+    ctx.fillStyle = hood; ctx.beginPath(); ctx.moveTo(-width * .37, height * .03); ctx.quadraticCurveTo(0, -height * .02, width * .37, height * .03); ctx.lineTo(width * .4, height * .29); ctx.quadraticCurveTo(0, height * .39, -width * .4, height * .29); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.24)'; ctx.lineWidth = Math.max(1, size * .025); ctx.beginPath(); ctx.moveTo(-width * .29, height * .1); ctx.quadraticCurveTo(0, height * .17, width * .29, height * .1); ctx.stroke();
+    ctx.fillStyle = '#fff2bd'; ctx.shadowColor = '#fff2bd'; ctx.shadowBlur = size * .22;
+    ctx.beginPath(); ctx.roundRect(-width * .39, height * .27, width * .2, height * .09, size * .04); ctx.roundRect(width * .19, height * .27, width * .2, height * .09, size * .04); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#364052'; ctx.beginPath(); ctx.roundRect(-width * .22, height * .33, width * .44, height * .08, size * .035); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.62)'; ctx.lineWidth = Math.max(1, size * .03); ctx.beginPath(); ctx.moveTo(-width * .34, height * .44); ctx.quadraticCurveTo(0, height * .51, width * .34, height * .44); ctx.stroke();
     ctx.restore();
   }
   function burstRunnerStars(x, y) {
