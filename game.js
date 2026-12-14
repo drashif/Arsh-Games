@@ -32,19 +32,19 @@
     document.querySelector('#modal-title').textContent = memory ? 'Flip & Find' : runner ? 'Road Run' : 'Neon Dodge';
     document.querySelector('.game-instructions').innerHTML = memory
       ? 'Flip two cards at a time and find all six matching pairs.'
-      : runner ? 'Dodge colorful cars, jump clear of traffic and collect stars.'
+      : runner ? 'Avoid the cars, jump over red barriers, and collect stars.'
       : 'Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side';
     if (soundToggle) {
       soundToggle.hidden = gameMode !== 'runner';
-      soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
+      soundToggle.textContent = runnerMuted ? '♫ Music off' : '♫ Music on';
       soundToggle.setAttribute('aria-pressed', String(runnerMuted));
     }
     scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
     scoreLabel.textContent = memory ? '0/6' : '0';
-    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → or A/D: lanes · ↑ or Space: jump' : 'Use the arrow keys to move';
+    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → or A/D: lanes · ↑ or Space: jump red barriers' : 'Use the arrow keys to move';
     canvas.setAttribute('aria-label', memory ? 'Flip and Find memory game' : runner ? 'Road Run game area' : 'Neon Dodge game area');
     overlay.querySelector('h3').textContent = memory ? 'Ready to match?' : 'Ready, player?';
-    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Dodge colorful traffic, jump and collect stars along the sunset boulevard.' : 'Dodge the falling shapes and see how long you last.';
+    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Avoid traffic, jump over red barriers, and collect stars along the sunset boulevard.' : 'Dodge the falling shapes and see how long you last.';
     overlay.querySelector('#start-game').innerHTML = 'Start game <span>→</span>';
     overlay.classList.remove('hidden');
     modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false');
@@ -73,7 +73,7 @@
     const left = 235 - 158 * p, right = 485 + 158 * p;
     return left + (right - left) * (which + .5) / 3;
   }
-  let runnerAudio = null, runnerMaster = null, runnerNoiseBuffer = null, runnerMuted = false, musicTimer = 0, musicStep = 0, lastCarSoundAt = 0;
+  let runnerAudio = null, runnerMaster = null, runnerNoiseBuffer = null, runnerMuted = false, musicTimer = 0, musicStep = 0;
   function prepareRunnerAudio() {
     const AudioApi = window.AudioContext || window.webkitAudioContext;
     if (!AudioApi) return null;
@@ -100,45 +100,6 @@
       const panner = runnerAudio.createStereoPanner(); panner.pan.value = Math.max(-.75, Math.min(.75, pan));
       gain.connect(panner); panner.connect(runnerMaster);
     } else gain.connect(runnerMaster);
-  }
-  function playNoise(when, loudness, pan = 0, filterType = 'highpass') {
-    if (!runnerNoiseBuffer || runnerMuted) return;
-    const source = runnerAudio.createBufferSource(), filter = runnerAudio.createBiquadFilter(), gain = runnerAudio.createGain();
-    source.buffer = runnerNoiseBuffer; filter.type = filterType; filter.frequency.value = filterType === 'lowpass' ? 750 : 3800;
-    gain.gain.setValueAtTime(loudness, when); gain.gain.exponentialRampToValueAtTime(.0001, when + .11);
-    source.connect(filter); routeRunnerVoice(filter, gain, pan); source.start(when); source.stop(when + .14);
-  }
-  function playRunnerSound(kind, pan = 0) {
-    const audio = prepareRunnerAudio(); if (!audio || runnerMuted) return;
-    const now = audio.currentTime;
-    const sounds = {
-      jump: { from: 260, to: 820, length: .28, shape: 'sine', gain: .11 },
-      lane: { from: 460, to: 240, length: .16, shape: 'triangle', gain: .045 },
-      star: { from: 760, to: 1320, length: .24, shape: 'sine', gain: .095 },
-      car: { from: 145, to: 62, length: .62, shape: 'sawtooth', gain: .045 },
-      lose: { from: 240, to: 48, length: .7, shape: 'triangle', gain: .14 }
-    };
-    const sound = sounds[kind]; if (!sound) return;
-    const oscillator = audio.createOscillator(), volume = audio.createGain();
-    oscillator.type = sound.shape; oscillator.frequency.setValueAtTime(sound.from, now);
-    oscillator.frequency.exponentialRampToValueAtTime(sound.to, now + sound.length);
-    volume.gain.setValueAtTime(.0001, now); volume.gain.exponentialRampToValueAtTime(sound.gain, now + .025);
-    volume.gain.exponentialRampToValueAtTime(.0001, now + sound.length);
-    routeRunnerVoice(oscillator, volume, pan); oscillator.start(now); oscillator.stop(now + sound.length + .02);
-    if (kind === 'car') {
-      const horn = audio.createOscillator(), hornGain = audio.createGain();
-      horn.type = 'sine'; horn.frequency.setValueAtTime(510, now + .08); horn.frequency.exponentialRampToValueAtTime(360, now + .3);
-      hornGain.gain.setValueAtTime(.0001, now + .08); hornGain.gain.exponentialRampToValueAtTime(.045, now + .11); hornGain.gain.exponentialRampToValueAtTime(.0001, now + .34);
-      routeRunnerVoice(horn, hornGain, pan); horn.start(now + .08); horn.stop(now + .36);
-    }
-    if (kind === 'star') {
-      const chime = audio.createOscillator(), chimeGain = audio.createGain();
-      chime.type = 'triangle'; chime.frequency.setValueAtTime(1175, now + .065); chimeGain.gain.setValueAtTime(.0001, now + .065);
-      chimeGain.gain.exponentialRampToValueAtTime(.055, now + .085); chimeGain.gain.exponentialRampToValueAtTime(.0001, now + .29);
-      routeRunnerVoice(chime, chimeGain, pan); chime.start(now + .065); chime.stop(now + .31);
-    }
-    if (kind === 'lose') playNoise(now, .2, 0, 'lowpass');
-    if (kind === 'lane' || kind === 'jump') playNoise(now, kind === 'jump' ? .025 : .012, pan);
   }
   function playMusicNote(frequency, when, length, type, loudness, pan = 0) {
     if (!runnerAudio || !runnerMaster || runnerMuted || !frequency) return;
@@ -218,13 +179,13 @@
     ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(-3, -27, 1, 0, Math.PI * 2); ctx.arc(3, -27, 1, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff7951'; ctx.beginPath(); ctx.arc(0, -37, 3, 0, Math.PI * 2); ctx.fill();
 
-    // Face, curls and a lime cap make this an original, recognizable character.
-    ctx.fillStyle = '#efbd91'; ctx.beginPath(); ctx.arc(-9, -48, 2, 0, Math.PI * 2); ctx.arc(9, -48, 2, 0, Math.PI * 2); ctx.arc(0, -49, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#303858'; ctx.beginPath(); ctx.arc(0, -52, 8.7, Math.PI, Math.PI * 2); ctx.quadraticCurveTo(8, -50, 6, -47); ctx.quadraticCurveTo(3, -51, 0, -48); ctx.quadraticCurveTo(-4, -51, -7, -47); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#d3f36b'; ctx.beginPath(); ctx.roundRect(-9, -58, 16, 5, 3); ctx.fill(); ctx.beginPath(); ctx.ellipse(3, -53, 7, 2.2, -.12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#27344a'; ctx.beginPath(); ctx.arc(-3, -48, 1, 0, Math.PI * 2); ctx.arc(3, -48, 1, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#a45046'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0, -45, 2.2, .2, Math.PI - .2); ctx.stroke();
-    ctx.restore();
+    // Front-facing face with visible eyes, brows, nose, and an open friendly expression.
+    ctx.fillStyle='#efbd91';ctx.beginPath();ctx.ellipse(0,-49,9.5,10.5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#303858';ctx.beginPath();ctx.moveTo(-9,-52);ctx.quadraticCurveTo(-8,-63,0,-62);ctx.quadraticCurveTo(9,-62,9,-52);ctx.lineTo(6,-55);ctx.lineTo(3,-53);ctx.lineTo(0,-56);ctx.lineTo(-4,-53);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#25344a';ctx.lineWidth=1.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-5,-50);ctx.lineTo(-2.5,-50);ctx.moveTo(2.5,-50);ctx.lineTo(5,-50);ctx.stroke();
+    ctx.fillStyle='#25344a';ctx.beginPath();ctx.arc(-3.7,-48,1.05,0,Math.PI*2);ctx.arc(3.7,-48,1.05,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#b66c5a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-47);ctx.lineTo(-.8,-44.5);ctx.lineTo(1,-44);ctx.moveTo(-3,-41.5);ctx.quadraticCurveTo(0,-39.5,3,-41.5);ctx.stroke();
+    ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.roundRect(-9,-61,17,5,3);ctx.fill();ctx.beginPath();ctx.ellipse(3,-56,7,2,-.08,0,Math.PI*2);ctx.fill();    ctx.restore();
   }
   function drawRoadScenery(w) {
     const sun = ctx.createRadialGradient(574, 112, 4, 574, 112, 58);
@@ -278,9 +239,23 @@
     ctx.fillStyle='#263447';ctx.beginPath();ctx.roundRect(-width*.22,height*.33,width*.44,height*.085,size*.025);ctx.fill();
     ctx.strokeStyle='rgba(224,239,240,.72)';ctx.lineWidth=Math.max(1,size*.012);for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(i*width*.066,height*.34);ctx.lineTo(i*width*.066,height*.405);ctx.stroke();}
     ctx.fillStyle='#d4f078';ctx.beginPath();ctx.arc(0,height*.37,size*.025,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=Math.max(1,size*.025);ctx.beginPath();ctx.moveTo(-width*.34,height*.44);ctx.quadraticCurveTo(0,height*.51,width*.34,height*.44);ctx.stroke();    ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=Math.max(1,size*.025);ctx.beginPath();ctx.moveTo(-width*.34,height*.44);ctx.quadraticCurveTo(0,height*.51,width*.34,height*.44);ctx.stroke();        // Alloy hubs, tire grooves, side mirrors, and door seams add scale and depth.
+    for(const side of [-1,1]){for(const yy of [-height*.07,height*.29]){ctx.strokeStyle='rgba(228,238,238,.72)';ctx.lineWidth=Math.max(1,size*.012);ctx.beginPath();ctx.ellipse(side*width*.38,yy,width*.052,height*.08,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#dbe5e3';ctx.beginPath();ctx.arc(side*width*.38,yy,size*.027,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#667685';ctx.lineWidth=Math.max(1,size*.012);for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ctx.beginPath();ctx.moveTo(side*width*.38,yy);ctx.lineTo(side*width*.38+Math.cos(a)*width*.034,yy+Math.sin(a)*height*.05);ctx.stroke();}}
+      ctx.fillStyle='#26364a';ctx.beginPath();ctx.moveTo(side*width*.32,-height*.2);ctx.lineTo(side*width*.48,-height*.24);ctx.lineTo(side*width*.52,-height*.16);ctx.lineTo(side*width*.4,-height*.1);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=Math.max(1,size*.018);ctx.beginPath();ctx.moveTo(side*width*.43,-height*.17);ctx.lineTo(side*width*.5,-height*.17);ctx.stroke();}
+    ctx.strokeStyle='rgba(235,247,239,.48)';ctx.lineWidth=Math.max(1,size*.014);ctx.beginPath();ctx.moveTo(-width*.32,-height*.02);ctx.quadraticCurveTo(-width*.27,height*.12,-width*.3,height*.27);ctx.moveTo(width*.32,-height*.02);ctx.quadraticCurveTo(width*.27,height*.12,width*.3,height*.27);ctx.stroke();ctx.restore();
   }
-  function burstRunnerStars(x, y) {
+  function drawJumpBarrier(x, y, size) {
+    const w=size*2.75,h=size*.82;
+    ctx.save();ctx.translate(x,y);
+    ctx.fillStyle='rgba(18,24,34,.34)';ctx.beginPath();ctx.ellipse(0,h*.48,w*.62,h*.22,0,0,Math.PI*2);ctx.fill();
+    // Rear feet and top bevel establish the barrier's depth on the road.
+    ctx.fillStyle='#8f2634';ctx.beginPath();ctx.moveTo(-w*.48,h*.12);ctx.lineTo(-w*.35,h*.43);ctx.lineTo(-w*.22,h*.43);ctx.lineTo(-w*.2,h*.12);ctx.closePath();ctx.moveTo(w*.2,h*.12);ctx.lineTo(w*.22,h*.43);ctx.lineTo(w*.35,h*.43);ctx.lineTo(w*.48,h*.12);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ce3340';ctx.beginPath();ctx.moveTo(-w*.52,-h*.28);ctx.lineTo(w*.52,-h*.28);ctx.lineTo(w*.47,h*.17);ctx.quadraticCurveTo(0,h*.3,-w*.47,h*.17);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffedf0';ctx.beginPath();ctx.moveTo(-w*.37,-h*.23);ctx.lineTo(-w*.19,-h*.25);ctx.lineTo(-w*.06,h*.2);ctx.lineTo(-w*.25,h*.19);ctx.closePath();ctx.moveTo(w*.09,-h*.25);ctx.lineTo(w*.27,-h*.23);ctx.lineTo(w*.4,h*.15);ctx.lineTo(w*.21,h*.19);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.76)';ctx.lineWidth=Math.max(1,size*.045);ctx.beginPath();ctx.moveTo(-w*.48,-h*.27);ctx.quadraticCurveTo(0,-h*.38,w*.48,-h*.27);ctx.stroke();
+    ctx.fillStyle='#fff4c8';ctx.shadowColor='#ff4857';ctx.shadowBlur=size*.22;ctx.beginPath();ctx.arc(-w*.41,-h*.06,size*.045,0,Math.PI*2);ctx.arc(w*.41,-h*.06,size*.045,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.restore();
+  }  function burstRunnerStars(x, y) {
     for (let i = 0; i < 12; i++) {
       const angle = Math.PI * 2 * i / 12, speed = 1 + Math.random() * 2.2;
       runnerParticles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - .7, life: 0, color: i % 3 === 0 ? '#fff5bf' : i % 2 ? '#d3f36b' : '#ffb96b' });
@@ -315,7 +290,7 @@
       const x = laneX(o.lane, o.y), size = o.type === 'car' ? 12 + p * 34 : 15 + p * 20;
       if (o.type === 'star') {
         ctx.save(); ctx.translate(x, o.y); ctx.rotate(runnerFrame * .04); ctx.shadowColor = '#ffe77a'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffe77a'; ctx.font = 'bold ' + Math.round(size) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 0, 0); ctx.restore();
-      } else drawTrafficCar(x, o.y, size, o.color);
+      } else if(o.type === 'barrier') drawJumpBarrier(x, o.y, size); else drawTrafficCar(x, o.y, size, o.color);
     });
     const x = laneX(runnerLanePosition, 365), lift = jump > 0 ? Math.sin((40 - jump) / 40 * Math.PI) * 48 : 0, py = 365 - lift;
     drawRunnerParticles();
@@ -398,7 +373,6 @@ function memoryCardRect(index) {
   function stopGame() { running = false; cancelAnimationFrame(raf); clearTimeout(memoryTimer); stopRunnerMusic(); }
   function endGame() {
     stopGame(); overlay.classList.remove('hidden');
-    if (gameMode === 'runner') playRunnerSound('lose');
     overlay.querySelector('h3').textContent = gameMode === 'runner' ? 'Great run!' : 'Nice run!';
     overlay.querySelector('p').textContent = 'You scored ' + score + '. Want another go?';
     overlay.querySelector('#start-game').innerHTML = 'Play again <span>→</span>';
@@ -414,16 +388,14 @@ function memoryCardRect(index) {
     if (runnerFrame % Math.max(22, 52 - Math.floor(score / 10)) === 0) {
       const laneChoice = Math.floor(Math.random() * 3), roll = Math.random();
       const colors = ['#ff7951', '#47aaa0', '#7c79dc', '#f1b746'];
-      obstacles.push({ lane: laneChoice, y: 116, type: roll < .24 ? 'star' : 'car', color: colors[Math.floor(Math.random() * colors.length)], soundPlayed: false });
+      obstacles.push({ lane: laneChoice, y: 116, type: roll < .18 ? 'star' : roll < .55 ? 'barrier' : 'car', color: colors[Math.floor(Math.random() * colors.length)] });
     }
     const speed = 3.4 + Math.min(4, score * .008);
     obstacles.forEach(o => { o.y += speed; });
-    const approachingCar = obstacles.find(o => o.type === 'car' && Math.abs(o.lane - runnerLanePosition) < .55 && o.y >= 280 && !o.soundPlayed);
-    if (approachingCar) { approachingCar.soundPlayed = true; if (Date.now() - lastCarSoundAt > 900) { playRunnerSound('car', (runnerLanePosition - 1) * .55); lastCarSoundAt = Date.now(); } }
     const collision = obstacles.find(o => Math.abs(o.lane - runnerLanePosition) < .36 && o.y > 340 && o.y < 380);
     if (collision) {
-      if (collision.type === 'star') { score += 10; burstRunnerStars(laneX(collision.lane, collision.y), collision.y); playRunnerSound('star', (runnerLanePosition - 1) * .4); obstacles = obstacles.filter(o => o !== collision); }
-      else if (collision.type === 'car' && jump > 0) obstacles = obstacles.filter(o => o !== collision);
+      if (collision.type === 'star') { score += 10; burstRunnerStars(laneX(collision.lane, collision.y), collision.y);  obstacles = obstacles.filter(o => o !== collision); }
+      else if (collision.type === 'barrier' && jump > 0) { score += 5; scoreLabel.textContent = score; burstRunnerStars(laneX(collision.lane, collision.y), collision.y); obstacles = obstacles.filter(o => o !== collision); }
       else return endGame();
     }
     obstacles = obstacles.filter(o => o.y < 445);
@@ -458,9 +430,9 @@ function memoryCardRect(index) {
   if (soundToggle) soundToggle.addEventListener('click', () => {
     runnerMuted = !runnerMuted;
     if (runnerAudio && runnerMaster) runnerMaster.gain.setTargetAtTime(runnerMuted ? 0 : .7, runnerAudio.currentTime, .04);
-    soundToggle.textContent = runnerMuted ? '♫ Sound off' : '♫ Sound on';
+    soundToggle.textContent = runnerMuted ? '♫ Music off' : '♫ Music on';
     soundToggle.setAttribute('aria-pressed', String(runnerMuted));
-    soundToggle.setAttribute('aria-label', runnerMuted ? 'Turn game music and effects on' : 'Mute game music and effects');
+    soundToggle.setAttribute('aria-label', runnerMuted ? 'Turn background music on' : 'Mute background music');
   });
   document.querySelector('#start-game').addEventListener('click', startGame);
   document.querySelector('#restart-game').addEventListener('click', startGame);
@@ -471,9 +443,9 @@ function memoryCardRect(index) {
     if (gameMode === 'runner') {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
       if (!e.repeat && running) {
-        if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') { const before = lane; lane = Math.max(0, lane - 1); if (lane !== before) playRunnerSound('lane', -.35); }
-        if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') { const before = lane; lane = Math.min(2, lane + 1); if (lane !== before) playRunnerSound('lane', .35); }
-        if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) { jump = 40; playRunnerSound('jump'); }
+        if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') lane = Math.max(0, lane - 1);
+        if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') lane = Math.min(2, lane + 1);
+        if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) { jump = 40;  }
       }
       return;
     }
@@ -484,9 +456,9 @@ function memoryCardRect(index) {
   canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * canvas.width;
     if (gameMode === 'runner') {
-      if (x < canvas.width * .34) { const before = lane; lane = Math.max(0, lane - 1); if (lane !== before) playRunnerSound('lane', -.35); }
-      else if (x > canvas.width * .66) { const before = lane; lane = Math.min(2, lane + 1); if (lane !== before) playRunnerSound('lane', .35); }
-      else if (jump === 0) { jump = 40; playRunnerSound('jump'); }
+      if (x < canvas.width * .34) lane = Math.max(0, lane - 1);
+      else if (x > canvas.width * .66) lane = Math.min(2, lane + 1);
+      else if (jump === 0) { jump = 40;  }
     } else if (gameMode === 'memory') handleMemoryTap(e);
     else touchX = x;
   });
