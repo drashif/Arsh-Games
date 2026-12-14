@@ -32,7 +32,7 @@
     document.querySelector('#modal-title').textContent = memory ? 'Flip & Find' : runner ? 'Road Run' : 'Neon Dodge';
     document.querySelector('.game-instructions').innerHTML = memory
       ? 'Flip two cards at a time and find all six matching pairs.'
-      : runner ? 'Avoid the cars, jump over red barriers, and collect stars.'
+      : runner ? 'Swipe up to jump red barriers, sideways to change lanes, and down to slide under metro gates.'
       : 'Move with <b>← →</b> or <b>A / D</b> · On mobile, tap left or right side';
     if (soundToggle) {
       soundToggle.hidden = gameMode !== 'runner';
@@ -41,7 +41,7 @@
     }
     scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
     scoreLabel.textContent = memory ? '0/6' : '0';
-    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → lanes · ↑ jump red barriers · ↓/S slide under metro gates (mobile: tap sides, swipe down to slide)' : 'Use the arrow keys to move';
+    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? 'Phone: swipe ↑ to jump · ←/→ lanes · ↓ to slide  |  Keyboard: arrows / WASD' : 'Use the arrow keys to move';
     canvas.setAttribute('aria-label', memory ? 'Flip and Find memory game' : runner ? 'Road Run game area' : 'Neon Dodge game area');
     overlay.querySelector('h3').textContent = memory ? 'Ready to match?' : 'Ready, player?';
     overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Dodge cars, jump red barriers, slide under metro gates, and collect stars.' : 'Dodge the falling shapes and see how long you last.';
@@ -431,14 +431,12 @@
   window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   canvas.addEventListener('pointerdown', e => {
     const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*canvas.width;
-    if(gameMode==='runner'){runnerPointerStart={x:e.clientX,y:e.clientY,canvasX:x};return;}
+    if(gameMode==='runner'){runnerPointerStart={x:e.clientX,y:e.clientY};return;}
     if(gameMode==='memory')handleMemoryTap(e);else touchX=x;
   });
   canvas.addEventListener('pointerup',e=>{
     if(gameMode!=='runner'||!runnerPointerStart)return;const start=runnerPointerStart;runnerPointerStart=null;const dx=e.clientX-start.x,dy=e.clientY-start.y;
-    if(dy>26&&Math.abs(dy)>Math.abs(dx)*1.1){triggerRunnerSlide();return;}
-    if(Math.abs(dx)>30){lane=Math.max(0,Math.min(2,lane+(dx>0?1:-1)));return;}
-    if(start.canvasX<canvas.width*.34)lane=Math.max(0,lane-1);else if(start.canvasX>canvas.width*.66)lane=Math.min(2,lane+1);else triggerRunnerJump();
-  });
-  canvas.addEventListener('pointercancel',()=>{runnerPointerStart=null;});  canvas.addEventListener('pointermove', e => { if (e.buttons && gameMode === 'dodge') { const r = canvas.getBoundingClientRect(); touchX = (e.clientX - r.left) / r.width * canvas.width; } });
+    if(Math.abs(dy)>26&&Math.abs(dy)>Math.abs(dx)*1.1){if(dy<0)triggerRunnerJump();else triggerRunnerSlide();return;}
+    if(Math.abs(dx)>30)lane=Math.max(0,Math.min(2,lane+(dx>0?1:-1)));
+  });  canvas.addEventListener('pointercancel',()=>{runnerPointerStart=null;});  canvas.addEventListener('pointermove', e => { if (e.buttons && gameMode === 'dodge') { const r = canvas.getBoundingClientRect(); touchX = (e.clientX - r.left) / r.width * canvas.width; } });
 })();

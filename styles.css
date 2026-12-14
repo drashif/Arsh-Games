@@ -28,3 +28,4 @@
 .modal.runner-mode .game-instructions{color:#53605e}
 .modal.runner-mode .game-bottom #runner-sound-toggle{background:linear-gradient(135deg,#e8f4df,#d7ebcc);color:#286e68;border:1px solid #c8dfbd}
 .modal.runner-mode .game-bottom #runner-sound-toggle:hover{background:#d3e9c7}
+.modal.runner-mode canvas{touch-action:none}
