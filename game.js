@@ -21,7 +21,7 @@
   const player = { x: 360, y: 385, width: 30, height: 28, speed: 6 };
   const keys = new Set();
   let drops = [], score = 0, running = false, frame = 0, raf = 0, touchX = null;
-  let gameMode = 'dodge', lane = 1, obstacles = [], runnerFrame = 0, jump = 0, roadOffset = 0, runnerLanePosition = 1, runnerParticles = [];
+  let gameMode = 'dodge', lane = 1, obstacles = [], runnerFrame = 0, jump = 0, slide = 0, roadOffset = 0, runnerLanePosition = 1, runnerParticles = [], runnerPointerStart = null;
   let memoryCards = [], memoryMoves = 0, memoryFirst = null, memorySecond = null, memoryLocked = false, memoryReady = false, memoryTimer = 0;
 
   function openGame(mode = 'dodge') {
@@ -41,10 +41,10 @@
     }
     scoreCaption.textContent = memory ? 'PAIRS' : 'SCORE';
     scoreLabel.textContent = memory ? '0/6' : '0';
-    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → or A/D: lanes · ↑ or Space: jump red barriers' : 'Use the arrow keys to move';
+    gameBottomHint.textContent = memory ? 'Tap or click two cards to find a match' : runner ? '← → lanes · ↑ jump red barriers · ↓/S slide under metro gates (mobile: tap sides, swipe down to slide)' : 'Use the arrow keys to move';
     canvas.setAttribute('aria-label', memory ? 'Flip and Find memory game' : runner ? 'Road Run game area' : 'Neon Dodge game area');
     overlay.querySelector('h3').textContent = memory ? 'Ready to match?' : 'Ready, player?';
-    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Avoid traffic, jump over red barriers, and collect stars along the sunset boulevard.' : 'Dodge the falling shapes and see how long you last.';
+    overlay.querySelector('p').textContent = memory ? 'Find all six pairs in as few moves as you can.' : runner ? 'Dodge cars, jump red barriers, slide under metro gates, and collect stars.' : 'Dodge the falling shapes and see how long you last.';
     overlay.querySelector('#start-game').innerHTML = 'Start game <span>→</span>';
     overlay.classList.remove('hidden');
     modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false');
@@ -142,8 +142,8 @@
     },125);
   }  function stopRunnerMusic() { clearInterval(musicTimer); musicTimer = 0; }
   function drawRunnerCharacter(x, feetY) {
-    const phase=Math.sin(runnerFrame*.32),airborne=jump>0,stride=airborne?.9:phase*.8,bob=airborne?0:Math.abs(phase)*1.2;
-    ctx.save();ctx.translate(x,feetY+bob);ctx.scale(1.32,1.32);ctx.lineCap='round';ctx.lineJoin='round';
+    const phase=Math.sin(runnerFrame*.32),airborne=jump>0,sliding=slide>0,stride=airborne?.9:phase*.8,bob=airborne?0:Math.abs(phase)*1.2;
+    ctx.save();ctx.translate(x,feetY+bob);ctx.scale(1.32,sliding?.66:1.32);ctx.lineCap='round';ctx.lineJoin='round';
     // Symmetric front view: paired limbs and no backpack silhouette to imply a turned back.
     ctx.strokeStyle='#293750';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-5,-18);ctx.lineTo(-7-stride*7,-10);ctx.lineTo(-8-stride*11,-3);ctx.moveTo(5,-18);ctx.lineTo(7+stride*7,-10);ctx.lineTo(8+stride*11,-3);ctx.stroke();
     ctx.fillStyle='#f4f2e8';ctx.beginPath();ctx.ellipse(-8-stride*11,-2,7,3.5,-.12,0,Math.PI*2);ctx.ellipse(8+stride*11,-2,7,3.5,-.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ff7959';ctx.beginPath();ctx.ellipse(-8-stride*11,-3,5.3,2.4,-.12,0,Math.PI*2);ctx.ellipse(8+stride*11,-3,5.3,2.4,-.12,0,Math.PI*2);ctx.fill();
@@ -218,7 +218,14 @@
       ctx.fillStyle='#26364a';ctx.beginPath();ctx.moveTo(side*width*.32,-height*.2);ctx.lineTo(side*width*.48,-height*.24);ctx.lineTo(side*width*.52,-height*.16);ctx.lineTo(side*width*.4,-height*.1);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=Math.max(1,size*.018);ctx.beginPath();ctx.moveTo(side*width*.43,-height*.17);ctx.lineTo(side*width*.5,-height*.17);ctx.stroke();}
     ctx.strokeStyle='rgba(235,247,239,.48)';ctx.lineWidth=Math.max(1,size*.014);ctx.beginPath();ctx.moveTo(-width*.32,-height*.02);ctx.quadraticCurveTo(-width*.27,height*.12,-width*.3,height*.27);ctx.moveTo(width*.32,-height*.02);ctx.quadraticCurveTo(width*.27,height*.12,width*.3,height*.27);ctx.stroke();ctx.restore();
   }
-  function drawJumpBarrier(x, y, size) {
+  function drawSlideGate(x,y,size){
+    const w=size*2.9;ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(12,20,33,.32)';ctx.beginPath();ctx.ellipse(0,size*.22,w*.58,size*.16,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#202b40';ctx.beginPath();ctx.roundRect(-w*.52,-size*1.75,w*.12,size*1.95,size*.06);ctx.roundRect(w*.4,-size*1.75,w*.12,size*1.95,size*.06);ctx.fill();
+    ctx.fillStyle='#e7a944';ctx.beginPath();ctx.roundRect(-w*.57,-size*1.75,w*1.14,size*.34,size*.07);ctx.fill();ctx.fillStyle='#202b40';
+    for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(i*w*.13-size*.12,-size*1.73);ctx.lineTo(i*w*.13+size*.02,-size*1.73);ctx.lineTo(i*w*.13+size*.12,-size*1.43);ctx.lineTo(i*w*.13-size*.02,-size*1.43);ctx.closePath();ctx.fill();}
+    ctx.fillStyle='#ff5e52';ctx.shadowColor='#ff5e52';ctx.shadowBlur=size*.18;ctx.beginPath();ctx.arc(-w*.42,-size*1.57,size*.055,0,Math.PI*2);ctx.arc(w*.42,-size*1.57,size*.055,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#96a8ad';ctx.fillRect(-w*.56,-size*1.8,w*1.12,size*.07);ctx.restore();
+  }  function drawJumpBarrier(x, y, size) {
     const w=size*2.75,h=size*.82;
     ctx.save();ctx.translate(x,y);
     ctx.fillStyle='rgba(18,24,34,.34)';ctx.beginPath();ctx.ellipse(0,h*.48,w*.62,h*.22,0,0,Math.PI*2);ctx.fill();
@@ -256,7 +263,7 @@
     for(let i=0;i<7;i++){const yy=165+((i*51+roadOffset*2)%(h-150)),p=(yy-112)/(h-112),left=235-158*p,right=485+158*p;ctx.strokeStyle=i%2?'rgba(255,198,143,.2)':'rgba(132,232,221,.18)';ctx.lineWidth=1+p*2;ctx.beginPath();ctx.moveTo(left+12*p,yy);ctx.lineTo(left+26*p,yy);ctx.moveTo(right-26*p,yy+9);ctx.lineTo(right-12*p,yy+9);ctx.stroke();}
     obstacles.forEach(o=>{const p=Math.max(.25,Math.min(1.3,.45+o.y/420)),x=laneX(o.lane,o.y),size=o.type==='car'?12+p*34:15+p*20;
       if(o.type==='star'){ctx.save();ctx.translate(x,o.y);ctx.rotate(runnerFrame*.04);ctx.shadowColor='#ffe77a';ctx.shadowBlur=12;ctx.fillStyle='#ffe77a';ctx.font='bold '+Math.round(size)+'px sans-serif';ctx.textAlign='center';ctx.fillText('✦',0,0);ctx.restore();}
-      else if(o.type==='barrier')drawJumpBarrier(x,o.y,size);else drawTrafficCar(x,o.y,size,o.color);
+      else if(o.type==='barrier')drawJumpBarrier(x,o.y,size);else if(o.type==='gate')drawSlideGate(x,o.y,size);else drawTrafficCar(x,o.y,size,o.color);
     });
     const x=laneX(runnerLanePosition,365),lift=jump>0?Math.sin((40-jump)/40*Math.PI)*48:0,py=365-lift;drawRunnerParticles();ctx.fillStyle='rgba(10,18,32,.35)';ctx.beginPath();ctx.ellipse(x,371,16+lift*.08,Math.max(2,5-lift*.04),0,0,Math.PI*2);ctx.fill();drawRunnerCharacter(x,py);
   }function memoryCardRect(index) {
@@ -324,14 +331,15 @@
     overlay.querySelector('p').textContent = 'You found all six pairs in ' + memoryMoves + ' moves.';
     overlay.querySelector('#start-game').innerHTML = 'Play again <span>→</span>';
   }
-  function startGame() {
+  function triggerRunnerJump(){if(jump===0&&slide===0)jump=40;}
+  function triggerRunnerSlide(){if(jump===0&&slide===0)slide=38;}  function startGame() {
     modal.classList.add('game-playing');
     if (gameMode === 'runner') prepareRunnerAudio();
     if (modal.requestFullscreen && !document.fullscreenElement) modal.requestFullscreen().catch(() => {});
     cancelAnimationFrame(raf); clearTimeout(memoryTimer); score = 0;
     if (gameMode === 'memory') { startMemoryGame(); return; }
     scoreCaption.textContent = 'SCORE'; scoreLabel.textContent = '0'; overlay.classList.add('hidden'); running = true;
-    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerLanePosition = 1; runnerParticles = []; runnerFrame = 0; roadOffset = 0; jump = 0; startRunnerMusic(); }
+    if (gameMode === 'runner') { obstacles = []; lane = 1; runnerLanePosition = 1; runnerParticles = []; runnerFrame = 0; roadOffset = 0; jump = 0; slide = 0; runnerPointerStart = null; startRunnerMusic(); }
     else { drops = []; frame = 0; player.x = canvas.width / 2; }
     tick();
   }
@@ -349,11 +357,11 @@
     if (Math.abs(lane - runnerLanePosition) < .025) runnerLanePosition = lane;
     runnerParticles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .045; p.life++; });
     runnerParticles = runnerParticles.filter(p => p.life < 28);
-    if (jump > 0) jump--;
+    if (jump > 0) jump--; if (slide > 0) slide--;
     if (runnerFrame % Math.max(22, 52 - Math.floor(score / 10)) === 0) {
       const laneChoice = Math.floor(Math.random() * 3), roll = Math.random();
       const colors = ['#ff7951', '#47aaa0', '#7c79dc', '#f1b746'];
-      obstacles.push({ lane: laneChoice, y: 116, type: roll < .18 ? 'star' : roll < .55 ? 'barrier' : 'car', color: colors[Math.floor(Math.random() * colors.length)] });
+      obstacles.push({ lane: laneChoice, y: 116, type: roll < .15 ? 'star' : roll < .48 ? 'barrier' : roll < .70 ? 'gate' : 'car', color: colors[Math.floor(Math.random() * colors.length)] });
     }
     const speed = 3.4 + Math.min(4, score * .008);
     obstacles.forEach(o => { o.y += speed; });
@@ -361,6 +369,7 @@
     if (collision) {
       if (collision.type === 'star') { score += 10; burstRunnerStars(laneX(collision.lane, collision.y), collision.y);  obstacles = obstacles.filter(o => o !== collision); }
       else if (collision.type === 'barrier' && jump > 0) { score += 5; scoreLabel.textContent = score; burstRunnerStars(laneX(collision.lane, collision.y), collision.y); obstacles = obstacles.filter(o => o !== collision); }
+      else if (collision.type === 'gate' && slide > 0) { score += 5; scoreLabel.textContent = score; burstRunnerStars(laneX(collision.lane, collision.y), collision.y); obstacles = obstacles.filter(o => o !== collision); }
       else return endGame();
     }
     obstacles = obstacles.filter(o => o.y < 445);
@@ -406,11 +415,12 @@
     if (!modal.classList.contains('open')) return;
     if (e.key === 'Escape') { closeGame(); return; }
     if (gameMode === 'runner') {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's'].includes(e.key)) e.preventDefault();
       if (!e.repeat && running) {
         if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') lane = Math.max(0, lane - 1);
         if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') lane = Math.min(2, lane + 1);
-        if (['ArrowUp', ' ', 'w'].includes(e.key) && jump === 0) { jump = 40;  }
+        if (['ArrowUp', ' ', 'w'].includes(e.key)) triggerRunnerJump();
+        if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') triggerRunnerSlide();
       }
       return;
     }
@@ -419,13 +429,15 @@
   });
   window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   canvas.addEventListener('pointerdown', e => {
-    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * canvas.width;
-    if (gameMode === 'runner') {
-      if (x < canvas.width * .34) lane = Math.max(0, lane - 1);
-      else if (x > canvas.width * .66) lane = Math.min(2, lane + 1);
-      else if (jump === 0) { jump = 40;  }
-    } else if (gameMode === 'memory') handleMemoryTap(e);
-    else touchX = x;
+    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*canvas.width;
+    if(gameMode==='runner'){runnerPointerStart={x:e.clientX,y:e.clientY,canvasX:x};return;}
+    if(gameMode==='memory')handleMemoryTap(e);else touchX=x;
   });
-  canvas.addEventListener('pointermove', e => { if (e.buttons && gameMode === 'dodge') { const r = canvas.getBoundingClientRect(); touchX = (e.clientX - r.left) / r.width * canvas.width; } });
+  canvas.addEventListener('pointerup',e=>{
+    if(gameMode!=='runner'||!runnerPointerStart)return;const start=runnerPointerStart;runnerPointerStart=null;const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(dy>26&&Math.abs(dy)>Math.abs(dx)*1.1){triggerRunnerSlide();return;}
+    if(Math.abs(dx)>30){lane=Math.max(0,Math.min(2,lane+(dx>0?1:-1)));return;}
+    if(start.canvasX<canvas.width*.34)lane=Math.max(0,lane-1);else if(start.canvasX>canvas.width*.66)lane=Math.min(2,lane+1);else triggerRunnerJump();
+  });
+  canvas.addEventListener('pointercancel',()=>{runnerPointerStart=null;});  canvas.addEventListener('pointermove', e => { if (e.buttons && gameMode === 'dodge') { const r = canvas.getBoundingClientRect(); touchX = (e.clientX - r.left) / r.width * canvas.width; } });
 })();
