@@ -149,14 +149,13 @@
     ctx.fillStyle='#f4f2e8';ctx.beginPath();ctx.ellipse(-8-stride*11,-2,7,3.5,-.12,0,Math.PI*2);ctx.ellipse(8+stride*11,-2,7,3.5,-.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ff7959';ctx.beginPath();ctx.ellipse(-8-stride*11,-3,5.3,2.4,-.12,0,Math.PI*2);ctx.ellipse(8+stride*11,-3,5.3,2.4,-.12,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#34b7a8';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-8,-37);ctx.lineTo(-13-stride*5,-30);ctx.lineTo(-9-stride*8,-23);ctx.moveTo(8,-37);ctx.lineTo(13+stride*5,-30);ctx.lineTo(9+stride*8,-23);ctx.stroke();ctx.strokeStyle='#efbd91';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-9-stride*8,-23);ctx.lineTo(-11-stride*9,-21);ctx.moveTo(9+stride*8,-23);ctx.lineTo(11+stride*9,-21);ctx.stroke();
     const jacket=ctx.createLinearGradient(-12,-42,12,-14);jacket.addColorStop(0,'#83e7d1');jacket.addColorStop(.55,'#35b7a8');jacket.addColorStop(1,'#1e7784');ctx.fillStyle=jacket;ctx.beginPath();ctx.roundRect(-11,-41,22,27,8);ctx.fill();ctx.strokeStyle='rgba(236,255,241,.85)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-37);ctx.lineTo(0,-17);ctx.stroke();ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.moveTo(-6,-33);ctx.lineTo(0,-37);ctx.lineTo(6,-33);ctx.lineTo(3,-27);ctx.lineTo(-3,-27);ctx.closePath();ctx.fill();
-    // Large, centered head and cap; both eyes and the nose point directly at the camera.
-    ctx.fillStyle='#efbd91';ctx.beginPath();ctx.ellipse(0,-51,10.5,12.5,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(-10,-50,2.2,0,Math.PI*2);ctx.arc(10,-50,2.2,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#303858';ctx.beginPath();ctx.moveTo(-10,-57);ctx.quadraticCurveTo(-10,-64,0,-64);ctx.quadraticCurveTo(10,-64,10,-57);ctx.lineTo(7,-59);ctx.lineTo(4,-57);ctx.lineTo(0,-60);ctx.lineTo(-4,-57);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.moveTo(-10,-61);ctx.quadraticCurveTo(-9,-71,0,-71);ctx.quadraticCurveTo(9,-71,10,-61);ctx.closePath();ctx.fill();ctx.beginPath();ctx.roundRect(-12,-62,24,3.5,2);ctx.fill();
-    ctx.strokeStyle='#303858';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-7,-55);ctx.quadraticCurveTo(-4,-57,-1,-55);ctx.moveTo(1,-55);ctx.quadraticCurveTo(4,-57,7,-55);ctx.stroke();
-    ctx.fillStyle='#fff8ea';ctx.beginPath();ctx.ellipse(-4,-51.5,2.8,3.5,0,0,Math.PI*2);ctx.ellipse(4,-51.5,2.8,3.5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26344d';ctx.beginPath();ctx.arc(-4,-51.2,1.6,0,Math.PI*2);ctx.arc(4,-51.2,1.6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-4.5,-52,.6,0,Math.PI*2);ctx.arc(3.5,-52,.6,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='rgba(239,126,111,.45)';ctx.beginPath();ctx.ellipse(-7.7,-46,2,1.2,0,0,Math.PI*2);ctx.ellipse(7.7,-46,2,1.2,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a65c50';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(0,-50);ctx.lineTo(-.7,-47.5);ctx.lineTo(1,-47);ctx.moveTo(-3,-43.5);ctx.quadraticCurveTo(0,-41,3,-43.5);ctx.stroke();
-    ctx.restore();
+    // Rear-facing cap, hair, and neck show that the runner is looking down the road.
+    ctx.fillStyle='#d9a17c';ctx.beginPath();ctx.roundRect(-5,-48,10,9,3);ctx.fill();
+    ctx.fillStyle='#252f49';ctx.beginPath();ctx.ellipse(0,-53,11,12.5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#303858';ctx.beginPath();ctx.arc(-10,-51,2.1,0,Math.PI*2);ctx.arc(10,-51,2.1,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.moveTo(-10,-58);ctx.quadraticCurveTo(-10,-70,0,-70);ctx.quadraticCurveTo(10,-70,10,-58);ctx.lineTo(8,-56);ctx.quadraticCurveTo(0,-59,-8,-56);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#94b54d';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,-68);ctx.lineTo(0,-59);ctx.stroke();ctx.fillStyle='#f0ffc0';ctx.beginPath();ctx.arc(0,-68,1.3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#28334f';ctx.beginPath();ctx.roundRect(-5,-58,10,2,1);ctx.fill();    ctx.restore();
   }  function drawRoadScenery(w) {
     const sun=ctx.createRadialGradient(570,103,4,570,103,86);sun.addColorStop(0,'#fff7ce');sun.addColorStop(.38,'#ffc982');sun.addColorStop(1,'rgba(255,151,114,0)');ctx.fillStyle=sun;ctx.beginPath();ctx.arc(570,103,86,0,Math.PI*2);ctx.fill();
     const cloud=(x,y,scale)=>{ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle='rgba(248,249,255,.32)';ctx.beginPath();ctx.arc(-18,4,12,0,Math.PI*2);ctx.arc(-4,-3,17,0,Math.PI*2);ctx.arc(13,3,12,0,Math.PI*2);ctx.fill();ctx.restore();};
@@ -281,8 +280,11 @@
       if (revealed) {
         ctx.fillStyle = card.matched ? '#42531d' : '#51448f'; ctx.font = '700 43px Arial, sans-serif'; ctx.fillText(card.symbol, rect.x + rect.width / 2, rect.y + rect.height / 2 + 1);
       } else {
-        ctx.fillStyle = '#e4defe'; ctx.font = '700 43px Arial, sans-serif'; ctx.fillText('?', rect.x + rect.width / 2, rect.y + rect.height / 2);
-        ctx.fillStyle = '#9c8ce8'; ctx.beginPath(); ctx.arc(rect.x + rect.width - 17, rect.y + 17, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.save();ctx.beginPath();ctx.roundRect(rect.x+2,rect.y+2,rect.width-4,rect.height-4,11);ctx.clip();
+        const back=ctx.createLinearGradient(rect.x,rect.y,rect.x+rect.width,rect.y+rect.height);back.addColorStop(0,'#233b57');back.addColorStop(.55,'#354b70');back.addColorStop(1,'#1d2c46');ctx.fillStyle=back;ctx.fillRect(rect.x,rect.y,rect.width,rect.height);
+        ctx.strokeStyle='rgba(146,225,214,.18)';ctx.lineWidth=1;for(let line=-rect.height;line<rect.width;line+=18){ctx.beginPath();ctx.moveTo(rect.x+line,rect.y);ctx.lineTo(rect.x+line+rect.height,rect.y+rect.height);ctx.stroke();}
+        const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;ctx.strokeStyle='rgba(211,243,107,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,21,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d3f36b';ctx.font='900 24px Arial Black,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('A',cx,cy+1);ctx.fillStyle='#ff7959';ctx.beginPath();ctx.arc(cx+9,cy-12,3,0,Math.PI*2);ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -291,7 +293,7 @@
     if (running) raf = requestAnimationFrame(tick);
   }
   function startMemoryGame() {
-    const symbols = ['✦', '●', '▲', '◆', '☾', '♥'];
+    const symbols = ['🚇', '🏙️', '🚦', '🌟', '🎧', '⚡'];
     memoryCards = [...symbols, ...symbols].sort(() => Math.random() - .5).map(symbol => ({ symbol, flipped: false, matched: false }));
     memoryMoves = 0; memoryFirst = null; memorySecond = null; memoryLocked = false; memoryReady = true;
     score = 0; scoreLabel.textContent = '0/6'; scoreCaption.textContent = 'PAIRS';
