@@ -162,12 +162,12 @@
     // Front-facing head: both eyes, centered nose, smile, ears, and cap brim are visible.
     ctx.fillStyle='#efbd91';ctx.beginPath();ctx.ellipse(0,-51,9.5,10.5,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#efbd91';ctx.beginPath();ctx.arc(-9,-50,2,0,Math.PI*2);ctx.arc(9,-50,2,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#303858';ctx.beginPath();ctx.moveTo(-9,-54);ctx.quadraticCurveTo(-8,-64,0,-63);ctx.quadraticCurveTo(9,-63,9,-54);ctx.lineTo(6,-57);ctx.lineTo(3,-54);ctx.lineTo(0,-58);ctx.lineTo(-4,-54);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.roundRect(-9,-62,17,5,3);ctx.fill();ctx.beginPath();ctx.ellipse(3,-57,7,2,-.08,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#303858';ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(-6,-53.2);ctx.quadraticCurveTo(-3.5,-55,-1.5,-53);ctx.moveTo(1.5,-53);ctx.quadraticCurveTo(4,-55,6,-53.2);ctx.stroke();
+    ctx.fillStyle='#303858';ctx.beginPath();ctx.moveTo(-9,-54);ctx.quadraticCurveTo(-10,-63,0,-63);ctx.quadraticCurveTo(10,-63,9,-54);ctx.lineTo(6,-56);ctx.lineTo(3,-54);ctx.lineTo(0,-56);ctx.lineTo(-3,-54);ctx.closePath();ctx.fill();
+    // Centered cap brim and crown keep the head unmistakably straight-on.
+    ctx.fillStyle='#d3f36b';ctx.beginPath();ctx.moveTo(-9,-59);ctx.quadraticCurveTo(-9,-67,0,-67);ctx.quadraticCurveTo(9,-67,9,-59);ctx.closePath();ctx.fill();ctx.beginPath();ctx.roundRect(-11,-60,22,3,1.5);ctx.fill();    ctx.strokeStyle='#303858';ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(-6,-53.2);ctx.quadraticCurveTo(-3.5,-55,-1.5,-53);ctx.moveTo(1.5,-53);ctx.quadraticCurveTo(4,-55,6,-53.2);ctx.stroke();
     ctx.fillStyle='#fff6e8';ctx.beginPath();ctx.ellipse(-3.5,-50,2.5,3.1,0,0,Math.PI*2);ctx.ellipse(3.5,-50,2.5,3.1,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#26344d';ctx.beginPath();ctx.arc(-3.1,-50,1.45,0,Math.PI*2);ctx.arc(3.9,-50,1.45,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-3.6,-50.7,.55,0,Math.PI*2);ctx.arc(3.4,-50.7,.55,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#26344d';ctx.beginPath();ctx.arc(-3.5,-50,1.45,0,Math.PI*2);ctx.arc(3.5,-50,1.45,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-3.5,-50.7,.55,0,Math.PI*2);ctx.arc(3.5,-50.7,.55,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(239,126,111,.48)';ctx.beginPath();ctx.ellipse(-7,-45,1.8,1.1,0,0,Math.PI*2);ctx.ellipse(7,-45,1.8,1.1,0,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#b66c5a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-48);ctx.lineTo(-.7,-45);ctx.lineTo(1,-44.5);ctx.moveTo(-3,-42.5);ctx.quadraticCurveTo(0,-40.5,3,-42.5);ctx.stroke();
     ctx.restore();
