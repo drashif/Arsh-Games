@@ -12,7 +12,7 @@
   const siteIdForm = document.querySelector('#site-id-form');
   const siteIdInput = document.querySelector('#site-game-id');
   const siteIdError = document.querySelector('#site-id-error');
-  const VALID_GAME_IDS = new Set(['arsh-play-01']); // Add issued IDs here.
+  const VALID_GAME_IDS = new Set(['player045@arshgames']); // Add issued IDs here.
 
   const scoreLabel = document.querySelector('#score');
   const scoreCaption = document.querySelector('#score-caption');
